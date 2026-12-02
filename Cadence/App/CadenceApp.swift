@@ -53,7 +53,7 @@ struct CadenceApp: App {
         }
         let appStore = AppStore(modelContext: container.mainContext)
         _store = StateObject(wrappedValue: appStore)
-        // Nightly sync (~12:05am Detroit) + the watch bridge. The nightly
+        // Nightly sync (~12:05am local time) + the watch bridge. The nightly
         // task is best-effort — the system may defer or skip it; the
         // morning sync on open is the reliable one (see NightlySync).
         NightlySync.registerTask()

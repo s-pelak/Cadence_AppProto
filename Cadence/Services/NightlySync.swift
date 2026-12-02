@@ -4,13 +4,13 @@ import HealthKit
 
 // MARK: - NightlySync
 //
-// Nightly sync (~12:05am Detroit) + morning sync: Dexcom Share +
+// Nightly sync (~12:05am local time) + morning sync: Dexcom Share +
 // Apple Health. The web app runs this server-side on a schedule; on
 // iOS the closest honest equivalent is a BGAppRefreshTask, which the
 // system may defer, coalesce, or skip entirely when the phone is not
 // charging, has no network, or the user rarely opens the app. So:
 //
-// - The task is requested nightly for ~12:05am Detroit. There is no
+// - The task is requested nightly for ~12:05am local time. There is no
 //   guarantee it runs then, or at all on a given night.
 // - The morning sync (on app open / on the Coach tab) is the reliable
 //   one: it runs the same legs and updates the same status.
@@ -28,7 +28,7 @@ public enum NightlySync {
     /// 12:05am local time, the target the task is requested for.
     public static func nextTargetDate(from date: Date = Date()) -> Date {
         var calendar = Calendar.current
-        calendar.timeZone = TimeZone(identifier: "America/Detroit") ?? .current
+        calendar.timeZone = .current
         var components = calendar.dateComponents([.year, .month, .day], from: date)
         components.hour = 0
         components.minute = 5

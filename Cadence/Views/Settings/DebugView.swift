@@ -677,7 +677,7 @@ struct DebugView: View {
             let healthStatus = NightlySyncStatus.shared.status(for: "healthkit")
             debugRow(label: "Apple Health — last attempt", value: healthStatus.lastAttempt?.formatted(date: .abbreviated, time: .shortened) ?? "Never")
             debugRow(label: "Apple Health — last success", value: healthStatus.lastSuccess?.formatted(date: .abbreviated, time: .shortened) ?? "Never")
-            Text("Nightly sync runs ~12:05am Detroit via BGAppRefreshTask; the system may defer or skip it, so the morning sync on open is the reliable one. A missed night is visible here rather than silent.")
+            Text("Nightly sync runs ~12:05am local time via BGAppRefreshTask; the system may defer or skip it, so the morning sync on open is the reliable one. A missed night is visible here rather than silent.")
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
         }

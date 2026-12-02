@@ -422,7 +422,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_BGTaskSchedulerPermittedIdentifiers = "com.stefan.cadence.nightly-sync";
+				INFOPLIST_KEY_BGTaskSchedulerPermittedIdentifiers = "com.cadence.app.nightly-sync";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Cadence reads sleep, heart rate, HRV, workouts, body mass and blood glucose from Apple Health to coach your training.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Cadence writes workouts to Apple Health.";
 				INFOPLIST_KEY_UIBackgroundModes = "fetch";
@@ -430,7 +430,7 @@
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.stefan.cadence;
+				PRODUCT_BUNDLE_IDENTIFIER = com.cadence.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMBED_LIBRARIES_WITH_INSTALL = YES;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -442,7 +442,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_BGTaskSchedulerPermittedIdentifiers = "com.stefan.cadence.nightly-sync";
+				INFOPLIST_KEY_BGTaskSchedulerPermittedIdentifiers = "com.cadence.app.nightly-sync";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Cadence reads sleep, heart rate, HRV, workouts, body mass and blood glucose from Apple Health to coach your training.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Cadence writes workouts to Apple Health.";
 				INFOPLIST_KEY_UIBackgroundModes = "fetch";
@@ -450,7 +450,7 @@
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.stefan.cadence;
+				PRODUCT_BUNDLE_IDENTIFIER = com.cadence.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMBED_LIBRARIES_WITH_INSTALL = YES;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -461,9 +461,9 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.stefan.cadence;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.cadence.app;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.stefan.cadence.watchapp;
+				PRODUCT_BUNDLE_IDENTIFIER = com.cadence.app.watchapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
 				SKIP_INSTALL = NO;
@@ -476,9 +476,9 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.stefan.cadence;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.cadence.app;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.stefan.cadence.watchapp;
+				PRODUCT_BUNDLE_IDENTIFIER = com.cadence.app.watchapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
 				SKIP_INSTALL = NO;

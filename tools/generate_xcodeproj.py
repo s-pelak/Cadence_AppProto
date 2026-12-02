@@ -3,7 +3,7 @@
 
 No Xcode is available on this machine, so the project file is generated
 from the file tree: every .swift file under Cadence/ and Shared/ goes into
-the iOS target (Cadence, bundle id com.stefan.cadence); every .swift file
+the iOS target (Cadence, bundle id com.cadence.app); every .swift file
 under CadenceWatch/ and Shared/ goes into the watchOS target
 (CadenceWatch). The watch app is embedded in the iOS app.
 
@@ -19,8 +19,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if os.path.basename(ROOT) != "cadence-ios" and os.path.isdir(os.path.join(os.getcwd(), "Cadence")):
     ROOT = os.getcwd()
 
-IOS_BUNDLE_ID = "com.stefan.cadence"
-WATCH_BUNDLE_ID = "com.stefan.cadence.watchapp"
+IOS_BUNDLE_ID = "com.cadence.app"
+WATCH_BUNDLE_ID = "com.cadence.app.watchapp"
 
 
 def pbx_id(seed: str) -> str:
@@ -218,7 +218,7 @@ def main() -> int:
             ("CURRENT_PROJECT_VERSION", "1"),
             ("ENABLE_PREVIEWS", "YES"),
             ("GENERATE_INFOPLIST_FILE", "YES"),
-            ("INFOPLIST_KEY_BGTaskSchedulerPermittedIdentifiers", '"com.stefan.cadence.nightly-sync"'),
+            ("INFOPLIST_KEY_BGTaskSchedulerPermittedIdentifiers", '"com.cadence.app.nightly-sync"'),
             ("INFOPLIST_KEY_NSHealthShareUsageDescription", health_share),
             ("INFOPLIST_KEY_NSHealthUpdateUsageDescription", health_update),
             ("INFOPLIST_KEY_UIBackgroundModes", '"fetch"'),

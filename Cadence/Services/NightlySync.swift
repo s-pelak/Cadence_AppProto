@@ -23,7 +23,7 @@ import HealthKit
 
 public enum NightlySync {
 
-    public static let taskIdentifier = "com.stefan.cadence.nightly-sync"
+    public static let taskIdentifier = "com.cadence.app.nightly-sync"
 
     /// 12:05am local time, the target the task is requested for.
     public static func nextTargetDate(from date: Date = Date()) -> Date {

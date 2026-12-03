@@ -21,15 +21,15 @@ enum CoachReadinessTake {
         }
         switch band {
         case .prime:
-            return "Prime — \(score). Your body is ready for the hard work today."
+            return "Prime — \(score). You can go as planned — today is a good day to add stress."
         case .high:
-            return "High — \(score). Go for the plan as written."
+            return "High — \(score). You can go with the plan as written."
         case .moderate:
-            return "Moderate — \(score). The plan works, but keep the hard parts honest."
+            return "Moderate — \(score). You can ride today as planned, with the top end trimmed."
         case .low:
-            return "Low — \(score). Today is a day to back off, not push through."
+            return "Low — \(score). You can swap the hard work for easy today."
         case .poor:
-            return "Poor — \(score). Rest is the training today. Cade will ease the week."
+            return "Poor — \(score). You can rest today and let form come back."
         }
     }
 }

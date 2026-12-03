@@ -36,6 +36,10 @@ struct CoachView: View {
     @Query(sort: \Meal.timestamp, order: .reverse) private var meals: [Meal]
     @Query(sort: \WeeklyPlan.weekStartDate, order: .reverse) private var weeklyPlans: [WeeklyPlan]
 
+    @State private var pushMessage: String?
+    @State private var pushInProgress = false
+    @State private var pushAutoEnabled = IntervalsPushService().isAutoPushEnabled
+
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
@@ -57,6 +61,7 @@ struct CoachView: View {
                     CoachAdaptationsSection()
                     CoachMissedSessionSection(todaySessions: todayData.plannedSessions)
                     CoachRebuildSection()
+                    intervalsPushSection
 
                     // Clear the chat bubble and the tab bar.
                     Color.clear.frame(height: 120)
@@ -128,7 +133,7 @@ struct CoachView: View {
             return false
         }.count + weekStrength.filter { ($0.rpe ?? 0) >= 7 }.count
         let loadSoFar = weekRides.reduce(0) { $0 + ($1.loadTSS ?? 0) }
-            + weekStrength.reduce(0) { $0 + Double($1.rpe ?? 0) * 40 }
+            + weekStrength.reduce(0) { $0 + $1.sessionLoad }
 
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: Date()) ?? Date()
         let tomorrowTitle = rides.first { calendar.isDate($0.startDate, inSameDayAs: tomorrow) }?.title
@@ -265,6 +270,11 @@ struct CoachView: View {
                     Text("One owned-weight step per exercise for Lower / Raise. Changes apply to this week's sessions.")
                         .font(.system(size: 13))
                         .foregroundStyle(.secondary)
+                    if let readback = store.lastReadback {
+                        Text(readback)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
         }
@@ -283,6 +293,83 @@ struct CoachView: View {
             sleepHours: latestSleep.map { Double($0.totalMinutes) / 60 },
             hrvMs: latestSleep?.hrvMs
         )
+    }
+
+    // MARK: - Push to intervals.icu (v59)
+
+    /// Push-to-intervals card: pushes this week's planned sessions to
+    /// intervals.icu as calendar events (cycling with .zwo content
+    /// when the session has one, strength as plain entries), upsert by
+    /// external_id so re-pushes update in place and never duplicate.
+    /// Auto-push (toggle) re-pushes when the week changes. This pushes
+    /// PLANNED workouts only — never .fit files.
+    private var intervalsPushSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Push to intervals.icu")
+                .font(.system(size: 17, weight: .bold))
+            CadenceCard {
+                VStack(alignment: .leading, spacing: 10) {
+                    let monday = store.currentWeekStart
+                    let sessions = pushWeekSessions(monday: monday)
+                    if sessions.isEmpty {
+                        Text("No sessions are planned for this week yet — nothing to push.")
+                            .font(.system(size: 15))
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text("\(sessions.count) planned session\(sessions.count == 1 ? "" : "s") this week. intervals syncs the rides on to Zwift and your Wahoo in its rolling 7-day window, if the Zwift connection is enabled on intervals.icu.")
+                            .font(.system(size: 15))
+                            .foregroundStyle(.secondary)
+                        Button {
+                            pushInProgress = true
+                            Task {
+                                let service = IntervalsPushService()
+                                let result = await service.pushWeek(monday: monday, sessions: sessions)
+                                pushMessage = result.message
+                                pushInProgress = false
+                            }
+                        } label: {
+                            Text(pushInProgress ? "Pushing…" : "Push this week to intervals.icu")
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(pushInProgress)
+                        Toggle("Auto-push when the week changes", isOn: $pushAutoEnabled)
+                            .onChange(of: pushAutoEnabled) { _, value in
+                                IntervalsPushService().isAutoPushEnabled = value
+                            }
+                        if let message = pushMessage {
+                            Text(message)
+                                .font(.system(size: 13))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+        }
+        .onChange(of: store.currentWeekStart) { _, monday in
+            guard pushAutoEnabled else { return }
+            let sessions = pushWeekSessions(monday: monday)
+            guard !sessions.isEmpty else { return }
+            Task {
+                let service = IntervalsPushService()
+                let result = await service.pushWeek(monday: monday, sessions: sessions)
+                pushMessage = result.message
+            }
+        }
+    }
+
+    /// This week's planned sessions as push items. Rides carry their
+    /// .zwo content only when one exists for the session; otherwise
+    /// they push as plain Ride events.
+    private func pushWeekSessions(monday: Date) -> [IntervalsPushService.PlannedWeekSession] {
+        guard let plan = currentWeeklyPlan else { return [] }
+        return plan.plannedSessions.map { session in
+            IntervalsPushService.PlannedWeekSession(
+                date: session.date,
+                kind: session.sport == .strength ? "strength" : "ride",
+                title: session.title,
+                zwoText: nil,
+                strengthLines: [])
+        }
     }
 
     // MARK: - Readiness

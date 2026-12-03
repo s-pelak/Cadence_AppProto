@@ -276,6 +276,7 @@ struct CyclingHistoryView: View {
                             NavigationLink {
                                 RideDetailView(
                                     row: row,
+                                    ftpWatts: profile?.ftpWatts,
                                     onDelete: { onDeleteRide(row) },
                                     onSyncToIntervals: { onSyncRideToIntervals(row) })
                             } label: {

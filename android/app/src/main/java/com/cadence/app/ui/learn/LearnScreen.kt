@@ -44,6 +44,7 @@ fun LearnScreen(onClose: () -> Unit) {
         CadenceCard {
             CadenceCardTitle("Science check")
             Text("Every model term, its equation, and its verdict: established, practice, heuristic, or flagged.")
+            Text("Audit trail (Debug): sub-budget / cost divisor (3721 kg ÷ 45 load = 82.7, single-anchor, flagged), chain graduation (prescribe only at/below the demonstrated level; two owned sessions to graduate), and the weekly budget live string — \"8 h × 55 → base 440 · × 1.1 (push 4) = 484 load\".")
             LearnContent.scienceCheckTerms().forEach { (term, equation, verdict) ->
                 Text("$term — $verdict")
                 Text(equation)

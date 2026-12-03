@@ -272,5 +272,57 @@ object ReadinessCalculator {
         return ReadinessResult(score, ReadinessBand.bandForScore(score), factors)
     }
 
+    // MARK: - Coach decision voice (web v56, Montis big three)
+    //
+    // EVERY decision branch is a single positive "You can…" statement.
+    // Cade can never say should/must, and "can vs should" appears
+    // nowhere on the Coach card. The recommendation is the output cap
+    // of the band: score >= 95 Prime · 75–94 High -> go as planned ·
+    // 50–74 Moderate -> keep (a hard day trims its top end) · 25–49 Low
+    // -> ease · 1–24 Poor -> rest. Glucose is NEVER an input here.
+
+    enum class Recommendation { GO, KEEP, EASE, REST }
+
+    fun recommendationForScore(score: Int?): Recommendation = when {
+        score == null -> Recommendation.KEEP
+        score >= 75 -> Recommendation.GO
+        score >= 50 -> Recommendation.KEEP
+        score >= 25 -> Recommendation.EASE
+        else -> Recommendation.REST
+    }
+
+    /** The one-line call, in Cade's "Here's what you can do" voice. */
+    fun recommendationText(score: Int?, plannedHard: Boolean): String {
+        if (score == null) return "You can log today as it comes — there isn't enough logged yet for a call."
+        return when (recommendationForScore(score)) {
+            Recommendation.GO -> if (plannedHard) "You can go as planned — today is a good day to add stress." else "You can go as planned."
+            Recommendation.KEEP -> if (plannedHard) "You can ride today as planned, with the top end trimmed." else "You can go as planned."
+            Recommendation.EASE -> if (plannedHard) "You can swap the hard work for easy today." else "You can keep it genuinely easy today."
+            Recommendation.REST -> "You can rest today and let form come back."
+        }
+    }
+
+    /** Adaptation-layer override of the call (two-input layer fired). */
+    fun adaptationRecommendationText(level: String, triggeredBy: String): String = when (level) {
+        "rest" -> if (triggeredBy == "load") "You can rest today — form and load say recovery is the work now."
+        else "You can rest today — your recent quality work has felt close to maximal, and the plan can bend around a day off."
+        "easier" -> if (triggeredBy == "load") "You can swap the hard work for easy endurance today — your form and load say an easier day lands better."
+        else "You can swap the hard work for easy endurance today — your recent sessions have felt harder than the plan counted on."
+        else -> "You can take it easy today — an easy endurance ride is on the table."
+    }
+
+    /** Easier/Harder readbacks after the user taps the dial. */
+    fun easierReadback(): String = "You picked the easier version — that's on the plan now."
+    fun harderReadback(): String = "You picked the harder version — that's on the plan now."
+    fun keepReadback(): String = "You kept the plan as it is — that's on the plan now."
+
+    /** Debug "Rule that fired" line, with live numbers. */
+    fun ruleThatFired(formTsb: Double?, formFloor: Double, acwr: Double?, readinessBand: String?): String {
+        val formText = if (formTsb != null) "form ${if (formTsb > 0) "+" else ""}${kotlin.math.round(formTsb).toInt()} vs floor ${formFloor.toInt()}" else "form unknown"
+        val acwrText = if (acwr != null) "ACWR ${"%.2f".format(acwr)}" else "ACWR unknown"
+        val bandText = readinessBand ?: "no readiness band"
+        return "Rule that fired: $formText · $acwrText · readiness $bandText"
+    }
+
     private fun Double.roundToInt(): Int = kotlin.math.round(this).toInt()
 }

@@ -248,4 +248,112 @@ public final class IntervalsClient: Sendable {
         }
         throw IntervalsClientError.decodingFailed
     }
+
+    // MARK: Planned-week push (v59 — IntervalsPushService)
+    //
+    // Planned workouts only — never .fit files. Bulk upsert first
+    // (upsert=true, updatePlanApplied=true); the per-event POST is
+    // the fallback when bulk fails. Returns external_id → intervals
+    // event id for the events the server echoed back.
+
+    private func eventsURL(athleteId: Int, bulk: Bool) -> URL {
+        var components = URLComponents(url: baseURL.appendingPathComponent("athlete/\(athleteId)/events\(bulk ? "/bulk" : "")"), resolvingAgainstBaseURL: false)!
+        components.queryItems = [
+            URLQueryItem(name: "upsert", value: "true"),
+            URLQueryItem(name: "updatePlanApplied", value: "true"),
+        ]
+        return components.url!
+    }
+
+    private func postJSON<T: Encodable>(url: URL, body: T) async throws -> Data {
+        let key = try apiKey()
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("Basic \(Data("API_KEY:\(key)".utf8).base64EncodedString())", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.httpBody = try JSONEncoder().encode(body)
+        request.timeoutInterval = 20
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw IntervalsClientError.decodingFailed }
+        guard (200...299).contains(http.statusCode) else {
+            throw IntervalsClientError.requestFailed(statusCode: http.statusCode)
+        }
+        return data
+    }
+
+    /// Bulk upsert of planned events. Returns the external_id →
+    /// intervals event id map from the echoed response.
+    public func pushEventsBulk(athleteId: Int, payloads: [IntervalsEventPayload]) async throws -> [String: String] {
+        let data = try await postJSON(url: eventsURL(athleteId: athleteId, bulk: true), body: payloads)
+        guard let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return [:] }
+        var out: [String: String] = [:]
+        for ev in arr {
+            if let ext = ev["external_id"] as? String {
+                if let id = ev["id"] as? Int { out[ext] = String(id) }
+                else if let id = ev["id"] as? String { out[ext] = id }
+            }
+        }
+        return out
+    }
+
+    /// Single-event upsert (fallback when bulk fails). Returns the
+    /// intervals event id when the server echoes one.
+    public func pushEvent(athleteId: Int, payload: IntervalsEventPayload) async throws -> String? {
+        let data = try await postJSON(url: eventsURL(athleteId: athleteId, bulk: false), body: payload)
+        if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            if let id = obj["id"] as? Int { return String(id) }
+            if let id = obj["id"] as? String { return id }
+        }
+        return nil
+    }
+
+    /// Reads back the intervals.icu calendar events for a week, for
+    /// verification. Never invents events — an empty week reads back empty.
+    public func fetchWeekEvents(athleteId: Int, oldest: String, newest: String) async throws -> [(id: String, date: String, name: String, category: String, type: String?, externalId: String?)] {
+        var components = URLComponents(url: baseURL.appendingPathComponent("athlete/\(athleteId)/events"), resolvingAgainstBaseURL: false)!
+        components.queryItems = [
+            URLQueryItem(name: "oldest", value: oldest),
+            URLQueryItem(name: "newest", value: newest),
+        ]
+        guard let url = components.url else { throw IntervalsClientError.decodingFailed }
+        var request = try authorizedRequest(path: "")
+        request.url = url
+        request.timeoutInterval = 15
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw IntervalsClientError.decodingFailed }
+        guard (200...299).contains(http.statusCode) else {
+            throw IntervalsClientError.requestFailed(statusCode: http.statusCode)
+        }
+        guard let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return [] }
+        return arr.compactMap { ev in
+            guard let id = ev["id"] else { return nil }
+            let date = (ev["start_date_local"] as? String)?.prefix(10).description ?? ""
+            return (
+                id: "\(id)",
+                date: date,
+                name: ev["name"] as? String ?? "",
+                category: ev["category"] as? String ?? "",
+                type: ev["type"] as? String,
+                externalId: ev["external_id"] as? String
+            )
+        }
+    }
+
+    /// DELETEs one intervals.icu calendar event by its intervals event
+    /// id. Used only for events this app pushed (tracked by
+    /// IntervalsPushService) — nothing else is ever deleted.
+    public func deleteEvent(athleteId: Int, eventId: String) async throws {
+        let key = try apiKey()
+        let url = baseURL.appendingPathComponent("athlete/\(athleteId)/events/\(eventId)")
+        var request = URLRequest(url: url)
+        request.httpMethod = "DELETE"
+        request.setValue("Basic \(Data("API_KEY:\(key)".utf8).base64EncodedString())", forHTTPHeaderField: "Authorization")
+        request.timeoutInterval = 12
+        let (_, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw IntervalsClientError.decodingFailed }
+        guard (200...299).contains(http.statusCode) || http.statusCode == 404 else {
+            throw IntervalsClientError.requestFailed(statusCode: http.statusCode)
+        }
+    }
 }

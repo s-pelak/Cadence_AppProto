@@ -177,4 +177,83 @@ class IntervalsClient(
                 id
             }
         }
+
+    // MARK: - Planned-week push (web v59)
+    //
+    // Planned sessions ONLY — never .fit files. Bulk upsert first
+    // (?upsert=true&updatePlanApplied=true); the push service falls back
+    // to one POST per event when the bulk call fails.
+
+    /** Bulk upsert of planned events. Returns external_id -> intervals event id for the events the server echoed back. */
+    suspend fun postEventsBulk(athleteId: Int, payloads: List<JSONObject>): Map<String, String> =
+        withContext(Dispatchers.IO) {
+            val key = apiKey()
+            val encoded = Base64.getEncoder().encodeToString("API_KEY:$key".toByteArray(Charsets.UTF_8))
+            val request = Request.Builder()
+                .url("${BASE_URL}athlete/$athleteId/events/bulk?upsert=true&updatePlanApplied=true")
+                .header("Authorization", "Basic $encoded")
+                .header("Content-Type", "application/json")
+                .header("Accept", "application/json")
+                .post(JSONArray(payloads).toString().toRequestBody("application/json".toMediaType()))
+                .build()
+            http.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw IntervalsError.RequestFailed(response.code)
+                val out = mutableMapOf<String, String>()
+                runCatching {
+                    val arr = JSONArray(response.body?.string().orEmpty())
+                    for (i in 0 until arr.length()) {
+                        val ev = arr.getJSONObject(i)
+                        val ext = ev.optString("external_id")
+                        val id = ev.optString("id")
+                        if (ext.isNotEmpty() && id.isNotEmpty()) out[ext] = id
+                    }
+                }
+                out
+            }
+        }
+
+    /** Single-event upsert. Returns the intervals event id when the server echoes one. */
+    suspend fun postEvent(athleteId: Int, payload: JSONObject): String? =
+        withContext(Dispatchers.IO) {
+            val key = apiKey()
+            val encoded = Base64.getEncoder().encodeToString("API_KEY:$key".toByteArray(Charsets.UTF_8))
+            val request = Request.Builder()
+                .url("${BASE_URL}athlete/$athleteId/events?upsert=true&updatePlanApplied=true")
+                .header("Authorization", "Basic $encoded")
+                .header("Content-Type", "application/json")
+                .header("Accept", "application/json")
+                .post(payload.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+            http.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw IntervalsError.RequestFailed(response.code)
+                runCatching { JSONObject(response.body?.string().orEmpty()).optString("id") }.getOrNull()
+                    ?.takeIf { it.isNotEmpty() }
+            }
+        }
+
+    /** Read back the week's calendar events, for verification. Never invents events. */
+    suspend fun readWeekEvents(athleteId: Int, monday: java.time.LocalDate): List<JSONObject> =
+        withContext(Dispatchers.IO) {
+            val request = authorizedRequest(
+                "athlete/$athleteId/events?oldest=$monday&newest=${monday.plusDays(6)}"
+            )
+            http.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw IntervalsError.RequestFailed(response.code)
+                val arr = JSONArray(response.body?.string().orEmpty())
+                (0 until arr.length()).map { arr.getJSONObject(it) }
+            }
+        }
+
+    /** Delete one pushed event by its intervals event id. Only events this app pushed are ever deleted. */
+    suspend fun deleteEvent(athleteId: Int, intervalsEventId: String): Boolean =
+        withContext(Dispatchers.IO) {
+            val key = apiKey()
+            val encoded = Base64.getEncoder().encodeToString("API_KEY:$key".toByteArray(Charsets.UTF_8))
+            val request = Request.Builder()
+                .url("${BASE_URL}athlete/$athleteId/events/$intervalsEventId")
+                .header("Authorization", "Basic $encoded")
+                .delete()
+                .build()
+            runCatching { http.newCall(request).execute().use { it.isSuccessful } }.getOrDefault(false)
+        }
 }

@@ -14,9 +14,14 @@ import Foundation
 //
 // TSS for a ride with power: TSS = (durationSec × NP × IF) / (FTP × 3600) × 100,
 // where IF = NP / FTP. Rides without power get their load from
-// session-RPE (Foster): load = RPE × minutes. Strength load is the same
-// session-RPE estimate — TSS is not perfectly comparable across sports,
-// and that conversion is stated wherever the number is shown.
+// session-RPE (Foster): load = RPE × minutes. Strength load is
+// cost-derived — sets × reps × weight, per-side doubled, ÷ the
+// cost divisor (82.7) — whenever a cost exists, and falls back to
+// the session-RPE estimate only when it doesn't. The cost-derived
+// path is the single strength load model (StrengthVolume); this
+// file never computes strength load on its own. TSS is not perfectly
+// comparable across sports, and that conversion is stated wherever
+// the number is shown.
 
 public enum FormCalculator {
 
@@ -40,9 +45,26 @@ public enum FormCalculator {
     }
 
     /// Foster session-RPE load: RPE × duration in minutes. Used for
-    /// sessions without power (including all strength sessions).
+    /// sessions without power (including strength sessions with no
+    /// cost — the fallback in StrengthVolume.strengthSessionLoad).
     public static func sessionRPELoad(rpe: Int, minutes: Double) -> Double {
         max(0, Double(rpe)) * max(0, minutes)
+    }
+
+    /// Strength session load — the ONE strength load path, delegated
+    /// to StrengthVolume: cost-derived when a cost exists (sets ×
+    /// reps × weight, per-side doubled, ÷ 82.7), else the session-RPE
+    /// estimate (RPE × minutes, 40-min default when no duration is
+    /// stored). Never computed here.
+    public static func strengthSessionLoad(costKg: Double?, rpe: Int?, durationMin: Double?) -> Double {
+        StrengthVolume.strengthSessionLoad(durationMin: durationMin, rpe: rpe, costKg: costKg, divisor: ModelTuning.load().effectiveStrengthCostDivisor)
+    }
+
+    /// Whether a strength session's load is an estimate: true only
+    /// when RPE is missing AND there is no cost. (A session with
+    /// sets but no RPE still has a real cost-derived load.)
+    public static func strengthLoadEstimated(costKg: Double?, rpe: Int?) -> Bool {
+        StrengthVolume.loadEstimated(costKg: costKg, rpe: rpe)
     }
 
     // MARK: PMC

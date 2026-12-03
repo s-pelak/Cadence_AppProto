@@ -63,6 +63,16 @@ fun TrainScreen(app: CadenceApplication) {
     var importMessage by remember { mutableStateOf<String?>(null) }
     var restTimerSeconds by remember { mutableIntStateOf(0) }
     var restTimerRunning by remember { mutableStateOf(false) }
+    // Forensic detail: the selected ride's record-stream analysis.
+    var selectedRideId by remember { mutableStateOf<String?>(null) }
+    var selectedRideAnalysis by remember { mutableStateOf<com.cadence.app.engine.FitSessionAnalysis.SessionAnalysis?>(null) }
+    var selectedRideInference by remember { mutableStateOf<com.cadence.app.engine.ChainInference.Inference?>(null) }
+    var ftpWatts by remember { mutableStateOf<Int?>(null) }
+    var progressionRecords by remember { mutableStateOf<List<com.cadence.app.data.ExerciseProgressionEntity>>(emptyList()) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        ftpWatts = app.preferences.ftpWatts()
+        progressionRecords = app.repository.allProgressionRecords()
+    }
 
     // The rest timer always resets when a new set starts, and ticks
     // once a second while running.
@@ -86,6 +96,25 @@ fun TrainScreen(app: CadenceApplication) {
                 val result = FitParser.parse(bytes)
                 val fixedBytes = result.fixedData ?: bytes
                 val path = app.repository.storeFitFile(fixedBytes, "ride-${System.currentTimeMillis()}.fit")
+                // Power-inference chain matching (web v58): read what was
+                // actually ridden from the .fit power stream — never the
+                // title. FTP 233 W default when unset is never invented:
+                // inference runs only with a tested FTP on file.
+                var chainZone: String? = null
+                var chainRung: Int? = null
+                var chainSource: String? = null
+                var chainNote = ""
+                val ftp = ftpWatts
+                if (ftp != null && ftp > 0) {
+                    val power = result.samples.map { it.powerWatts ?: 0 }
+                    if (power.any { it > 0 }) {
+                        val inf = com.cadence.app.engine.ChainInference.inferChainFromPower(power, ftp)
+                        chainZone = inf.zone?.key
+                        chainRung = inf.rung.takeIf { it >= 0 }
+                        chainSource = inf.source
+                        chainNote = inf.note
+                    }
+                }
                 val ride = com.cadence.app.model.Ride(
                     startDate = result.startDate ?: LocalDateTime.now(),
                     endDate = result.endDate,
@@ -101,7 +130,10 @@ fun TrainScreen(app: CadenceApplication) {
                     avgCadenceRpm = result.avgCadenceRpm,
                     source = RideSource.FIT_FILE,
                     timestampFixed = result.timestampFixed,
-                    fitFilePath = path
+                    fitFilePath = path,
+                    chainZone = chainZone, chainRung = chainRung,
+                    chainSource = chainSource, chainNote = chainNote,
+                    objVerdict = null
                 )
                 app.repository.saveRide(ride)
                 importMessage = if (result.timestampFixed) {
@@ -146,6 +178,57 @@ fun TrainScreen(app: CadenceApplication) {
                     } else {
                         shown.take(20).forEach { ride ->
                             Text("${ride.title} — ${ride.startDate.toLocalDate()} · ${ride.durationSec / 60} min")
+                            ride.chainSource?.let { src ->
+                                Text("Chain: $src${ride.chainZone?.let { " · $it" } ?: ""}${ride.chainRung?.let { " rung $it" } ?: ""}")
+                                if (ride.chainNote.isNotEmpty()) Text(ride.chainNote)
+                            }
+                            if (ride.rpe == null) Text("No RPE logged — log one so the chain can move: only an RPE moves a rung up.")
+                            TextButton(onClick = {
+                                selectedRideId = if (selectedRideId == ride.id) null else ride.id
+                                if (selectedRideId == ride.id) {
+                                    scope.launch {
+                                        val bytes = ride.fitFilePath?.let { app.repository.readFitFile(it) }
+                                        if (bytes == null) {
+                                            selectedRideAnalysis = null
+                                            selectedRideInference = null
+                                        } else {
+                                            val parsed = runCatching { FitParser.parse(bytes) }.getOrNull()
+                                            if (parsed != null) {
+                                                val power = parsed.samples.map { it.powerWatts ?: 0 }
+                                                val hr = parsed.samples.map { it.heartRateBpm ?: 0 }
+                                                val cad = parsed.samples.map { it.cadenceRpm ?: 0 }
+                                                val ftp = ftpWatts ?: 0
+                                                selectedRideAnalysis = com.cadence.app.engine.FitSessionAnalysis.analyse(
+                                                    power = power, hr = hr, cadence = cad,
+                                                    ftp = ftp, durationMin = ride.durationSec / 60,
+                                                    avgPowerForWork = ride.avgPowerW,
+                                                    tss = ride.loadTSS
+                                                )
+                                                selectedRideInference = if (ftp > 0 && power.any { it > 0 }) {
+                                                    com.cadence.app.engine.ChainInference.inferChainFromPower(power, ftp)
+                                                } else null
+                                            }
+                                        }
+                                    }
+                                }
+                            }) { Text(if (selectedRideId == ride.id) "Hide detail" else "Forensic detail") }
+                            if (selectedRideId == ride.id) {
+                                selectedRideAnalysis?.let { analysis ->
+                                    Text("Mean-max: ${analysis.meanMax.joinToString(" · ") { "${it.durationSec}s ${it.watts ?: "—"}W" }}")
+                                    if (analysis.decoupling.qualifies) {
+                                        Text("Decoupling Pw:HR ${analysis.decoupling.firstPwHr} → ${analysis.decoupling.secondPwHr} (${analysis.decoupling.changePct}% change)")
+                                    } else {
+                                        Text(analysis.decoupling.reason)
+                                    }
+                                    Text("Efficiency factor (NP ÷ avg HR): ${analysis.efficiencyFactor ?: "—"}")
+                                    Text("Work: ${analysis.workKj ?: "—"} kJ · TSS: ${analysis.tss ?: "—"} · NP: ${analysis.npW ?: "—"}W · avg HR: ${analysis.avgHr ?: "—"}")
+                                } ?: Text("No stored .fit stream to analyse — power, HR and cadence come only from the stored file, never from aggregates.")
+                                selectedRideInference?.let { inf ->
+                                    Text("Chain signal: ${inf.source}${inf.zone?.let { " · ${it.key}" } ?: ""}${if (inf.rung >= 0) " · rung ${inf.rung}" else ""}")
+                                    Text(inf.note)
+                                    inf.verdict?.let { Text("Objective verdict: $it") }
+                                }
+                            }
                             if (ride.canPushToIntervals) {
                                 OutlinedButton(onClick = {
                                     scope.launch {
@@ -185,6 +268,36 @@ fun TrainScreen(app: CadenceApplication) {
                     } else {
                         strengthSessions.take(10).forEach { session ->
                             Text("${session.kind.rawValue} — ${session.date.toLocalDate()} · ${session.durationMin} min")
+                            // Strength detail (web v56): the logged sets as
+                            // logged, volume, RPE, and the record's
+                            // direction/next. Load is cost-derived when the
+                            // session has sets; loadEstimated only when
+                            // RPE is missing AND there is no cost.
+                            session.exercises.forEach { ex ->
+                                Text("${ex.exerciseName}: ${ex.sets.joinToString(", ") { set -> "${set.actualReps ?: "—"} reps${set.weightKg?.let { " @ $it kg" } ?: ""}${set.rpe?.let { " RPE $it" } ?: ""}${if (!set.completed) " (incomplete)" else ""}" }}")
+                                val record = progressionRecords.firstOrNull { it.exercise == ex.exerciseName }
+                                record?.let {
+                                    Text("Record: ${it.direction}${it.nextWeightKg?.let { w -> " → $w kg" } ?: ""}${it.nextExercise?.let { n -> " → $n" } ?: ""} · cost ${it.costKg ?: "—"} kg")
+                                    if (it.note.isNotEmpty()) Text(it.note)
+                                }
+                            }
+                            val cost = session.sessionCostKg(null)
+                            Text("Volume: ${cost?.let { "$it kg" } ?: "—"} · load: ${session.loadForPMCWithCost(null).toInt()}${if (session.loadEstimated(null)) " (estimated — no RPE, no sets)" else ""}")
+                            if (session.rpe == null) {
+                                Text("No RPE logged — log it: only an RPE moves a rung up. Tap to backfill:")
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    (1..10).forEach { rpe ->
+                                        TextButton(onClick = {
+                                            scope.launch {
+                                                app.repository.saveStrengthSession(session.copy(rpe = rpe))
+                                                progressionRecords = app.repository.allProgressionRecords()
+                                            }
+                                        }) { Text("$rpe") }
+                                    }
+                                }
+                            } else {
+                                Text("RPE ${session.rpe}")
+                            }
                         }
                     }
                 }

@@ -70,6 +70,30 @@ object ZoneCalculator {
         }
     }
 
+    // MARK: - Progression chains per zone (web v55/v57)
+    //
+    // The chain for a zone is the ordered rungs the RPE derivative
+    // model walks (see RpeProgressionEngine.CYCLING_CHAINS): sweet spot
+    // seed 2×8 @ 90% (band 88–94%), threshold 2×6 @ 100%, VO2max entry
+    // 30/30s @ 118% (band 106–120%), tempo 2×10 @ 80%, endurance by
+    // duration. Entry rungs are genuinely doable — no chain contains a
+    // 10-minute VO2max rep at any rung.
+
+    /** The chain (ordered rungs) for a zone, or null for zones with no chain. */
+    fun chainForZone(zone: RpeProgressionEngine.CycZone): RpeProgressionEngine.CycChain? =
+        RpeProgressionEngine.CYCLING_CHAINS[zone]
+
+    /** Watts for a %FTP value at the given FTP (e.g. 90% of 233 W = 210 W). */
+    fun wattsAtPctFtp(pctFtp: Double, ftpWatts: Int): Int = (pctFtp * ftpWatts).roundToInt()
+
+    /** The %FTP band (lo..hi, as fractions) for a zone, or null for endurance (duration-based). */
+    fun chainBand(zone: RpeProgressionEngine.CycZone): Pair<Double, Double>? {
+        val chain = RpeProgressionEngine.CYCLING_CHAINS[zone] ?: return null
+        val lo = chain.bandLo ?: return null
+        val hi = chain.bandHi ?: return null
+        return lo to hi
+    }
+
     data class HeartRateZone(
         val name: String,
         val lowerPercentLTHR: Double,

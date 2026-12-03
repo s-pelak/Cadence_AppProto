@@ -48,7 +48,12 @@ class CadenceApplication : Application() {
         intervalsClient = IntervalsClient(credentialStore)
         dexcomClient = DexcomShareClient(credentialStore)
         healthConnect = HealthConnectManager(this)
-        nightlySync = NightlySync(repository, intervalsClient, dexcomClient, healthConnect)
+        nightlySync = NightlySync(
+            repository, intervalsClient, dexcomClient, healthConnect,
+            pushService = IntervalsPushService(credentialStore),
+            autoPushEnabled = { preferences.isAutoPushIntervalsEnabled() },
+            ftpWatts = { preferences.ftpWatts() }
+        )
         NightlySyncWorker.schedule(this)
     }
 }

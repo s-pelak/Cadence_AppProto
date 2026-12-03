@@ -29,6 +29,18 @@ struct CoachTodaySessionSummary {
     let title: String
     let detail: String
     let kind: String // cycling / strength / rest
+    /// For a DONE strength session: the ACTUAL logged workout —
+    /// exercises with sets/reps/weights as logged (per-side where
+    /// logged). Planned sessions keep showing the plan. Empty for
+    /// rides and for sessions not yet done.
+    let loggedLines: [String]
+
+    init(title: String, detail: String, kind: String, loggedLines: [String] = []) {
+        self.title = title
+        self.detail = detail
+        self.kind = kind
+        self.loggedLines = loggedLines
+    }
 }
 
 /// Everything the Today card renders, built from stored data by
@@ -115,6 +127,13 @@ struct CoachTodayCard: View {
                                 Text(session.detail)
                                     .font(.system(size: 13))
                                     .foregroundStyle(.secondary)
+                                // Done strength session: the logged
+                                // workout as logged, not the plan.
+                                ForEach(Array(session.loggedLines.enumerated()), id: \.offset) { _, line in
+                                    Text(line)
+                                        .font(.system(size: 13))
+                                        .foregroundStyle(.secondary)
+                                }
                             }
                         }
                     }
@@ -224,10 +243,28 @@ func coachBuildTodayData(
         ))
     }
     for session in strengthToday {
+        // Done session: the logged workout as logged — sets/reps/
+        // weights per exercise, per-side where logged.
+        let loggedLines = session.exercises.sorted { $0.order < $1.order }.map { ex -> String in
+            let done = ex.sets.filter(\.isDone)
+            let setText = done.map { set -> String in
+                var parts: [String] = []
+                if let reps = set.reps { parts.append("\(reps) reps") }
+                if let secs = set.durationSec { parts.append("\(secs) s") }
+                if let w = set.weightKg {
+                    let wText = w.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(w)) : String(format: "%.1f", w)
+                    parts.append("@ \(wText) kg")
+                }
+                if set.perSide { parts.append("per side") }
+                return parts.isEmpty ? "—" : parts.joined(separator: " ")
+            }.joined(separator: ", ")
+            return "\(ex.exerciseName) — \(done.count) × \(setText)"
+        }
         sessions.append(CoachTodaySessionSummary(
             title: session.title,
             detail: session.rpe.map { "Session RPE \($0)" } ?? "Logged",
-            kind: "strength"
+            kind: "strength",
+            loggedLines: loggedLines
         ))
     }
 

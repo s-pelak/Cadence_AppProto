@@ -31,6 +31,8 @@ data class ModelTuning(
     val ctlTauDays: Double? = null,
     val atlTauDays: Double? = null,
     val acwrTrigger: Double? = null,
+    /** Cost divisor override (web v53): session load = total cost ÷ divisor. Default 82.7 (3721 ÷ 45). */
+    val strengthCostDivisor: Double? = null,
     val readinessWeights: Map<String, Double>? = null,
     val formFloors: Map<String, Double>? = null
 ) {
@@ -43,6 +45,8 @@ data class ModelTuning(
         const val defaultCtlTauDays: Double = 42.0
         const val defaultAtlTauDays: Double = 7.0
         const val defaultAcwrTrigger: Double = 1.3
+        /** Strength cost divisor default: 3721 kg ÷ 45 load ≈ 82.7 (single-anchor calibration, Dec 2 legs session). */
+        const val defaultStrengthCostDivisor: Double = 82.7
         val defaultFormFloors: Map<Int, Double> = mapOf(
             1 to -10.0, 2 to -15.0, 3 to -20.0, 4 to -25.0, 5 to -30.0
         )
@@ -70,6 +74,7 @@ data class ModelTuning(
     val effectiveCtlTauDays: Double get() = ctlTauDays ?: defaultCtlTauDays
     val effectiveAtlTauDays: Double get() = atlTauDays ?: defaultAtlTauDays
     val effectiveAcwrTrigger: Double get() = acwrTrigger ?: defaultAcwrTrigger
+    val effectiveStrengthCostDivisor: Double get() = strengthCostDivisor ?: defaultStrengthCostDivisor
 
     fun effectiveReadinessWeight(key: String): Double =
         readinessWeights?.get(key) ?: defaultReadinessWeights[key] ?: 0.0
@@ -93,6 +98,7 @@ data class ModelTuning(
             if (ctlTauDays != null) keys.add("ctlTau")
             if (atlTauDays != null) keys.add("atlTau")
             if (acwrTrigger != null) keys.add("acwrTrigger")
+            if (strengthCostDivisor != null) keys.add("strengthCostDivisor")
             for (key in (readinessWeights ?: emptyMap()).keys.sorted()) {
                 keys.add("readinessWeights.$key")
             }
@@ -109,6 +115,7 @@ data class ModelTuning(
         "ctlTau" -> copy(ctlTauDays = null)
         "atlTau" -> copy(atlTauDays = null)
         "acwrTrigger" -> copy(acwrTrigger = null)
+        "strengthCostDivisor" -> copy(strengthCostDivisor = null)
         else -> when {
             key.startsWith("readinessWeights.") -> {
                 val field = key.removePrefix("readinessWeights.")

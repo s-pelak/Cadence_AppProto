@@ -9,9 +9,11 @@
 //   was fixed. Wahoo files and rewritten files are clean and need no fix.
 // - Missing durations are recovered from the record stream when possible.
 // - Future dates are flagged, never silently accepted.
-// - Dedupe: a file matching an already-synced activity (activity ID, or
-//   start time + duration within 3 minutes) links to it instead of
-//   duplicating.
+// - Dedupe (P0 — the ONE dedupe rule, RideDedupe): a file matching an
+//   already-synced activity (activity ID, or same date + distance within
+//   0.02 km with starts within 75 min when both carry a start time)
+//   links to it instead of duplicating. Never merges distinct same-day
+//   rides differing in distance.
 //
 // Parsing itself is owned by FitParser (another builder). This view takes a
 // `parseFile` closure the coordinator wires to FitParser, and presents the
@@ -72,17 +74,24 @@ struct FitImportView: View {
 
     private var fitType: UTType { UTType(filenameExtension: "fit") ?? .data }
 
-    /// Dedupe: same activity ID, or start within 3 minutes and same duration.
+    /// Dedupe (P0 — the ONE dedupe rule, RideDedupe): same activity
+    /// ID, or same performed date AND distance within 0.02 km AND,
+    /// when both rows carry a start time, starts within 75 minutes.
+    /// Never merges distinct same-day rides differing in distance.
     private var duplicateOf: TrainRideRowData? {
         guard let imported else { return nil }
         for row in existingRows {
             if let externalId = imported.externalActivityId,
                row.ride?.externalActivityId == externalId { return row }
-            if let start = imported.startDate,
-               abs(row.date.timeIntervalSince(start)) <= 180,
-               let duration = imported.durationSec,
-               let rowDuration = row.durationSec,
-               abs(rowDuration - duration) <= 180 { return row }
+            guard let start = imported.startDate else { continue }
+            let startMinutes = Calendar.current.component(.hour, from: start) * 60
+                + Calendar.current.component(.minute, from: start)
+            let rowStartMinutes = Calendar.current.component(.hour, from: row.date) * 60
+                + Calendar.current.component(.minute, from: row.date)
+            if RideDedupe.isSameRide(
+                RideDedupe.Candidate(performedDate: start, distanceKm: imported.distanceKm, startTimeMinutes: startMinutes),
+                RideDedupe.Candidate(performedDate: row.date, distanceKm: row.distanceKm, startTimeMinutes: rowStartMinutes)
+            ) { return row }
         }
         return nil
     }

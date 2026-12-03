@@ -12,6 +12,11 @@ import SwiftUI
 struct AthleteActivityHistoryView: View {
     let rides: [Ride]
     let strengthSessions: [StrengthSession]
+    /// FTP in watts, for the forensic TSS in the detail view.
+    var ftpWatts: Int? = nil
+    /// Per-exercise progression records by exercise name, for the
+    /// strength forensic detail.
+    var strengthRecords: [String: ExerciseProgression] = [:]
 
     @State private var searchText = ""
     @State private var selectedType: AthleteHistoryType = .all
@@ -91,7 +96,19 @@ struct AthleteActivityHistoryView: View {
                 )
             } else {
                 ForEach(pagedItems) { item in
-                    AthleteHistoryRow(item: item)
+                    // Forensic detail: tapping a row opens the session
+                    // detail (mean-max, decoupling, efficiency factor,
+                    // work + TSS for rides; logged sets + volume + RPE
+                    // + record direction for strength).
+                    NavigationLink {
+                        RideDetailView(
+                            row: item.rowData,
+                            ftpWatts: ftpWatts,
+                            strengthRecords: strengthRecords)
+                    } label: {
+                        AthleteHistoryRow(item: item)
+                    }
+                    .buttonStyle(.plain)
                 }
                 if filteredItems.count > visibleCount {
                     Button("Load more (\(filteredItems.count - visibleCount) remaining)") {
@@ -115,7 +132,8 @@ struct AthleteActivityHistoryView: View {
                 type: .ride,
                 durationMinutes: Double(ride.durationSec) / 60.0,
                 load: ride.loadTSS,
-                detail: ride.normalizedPowerW.map { "NP \($0) W" } ?? ""
+                detail: ride.normalizedPowerW.map { "NP \($0) W" } ?? "",
+                rowData: TrainRideRowData(ride: ride)
             )
         }
         let strengthItems = strengthSessions.map { session in
@@ -126,7 +144,8 @@ struct AthleteActivityHistoryView: View {
                 type: .strength,
                 durationMinutes: nil,
                 load: nil,
-                detail: "Strength"
+                detail: "Strength",
+                rowData: TrainRideRowData(session: session)
             )
         }
         return rideItems + strengthItems
@@ -230,6 +249,11 @@ struct AthleteHistoryItem: Identifiable, Hashable {
     let durationMinutes: Double?
     let load: Double?
     let detail: String
+    /// The underlying row, for the forensic detail navigation.
+    let rowData: TrainRideRowData
+
+    func hash(into hasher: inout Hasher) { hasher.combine(id) }
+    static func == (lhs: AthleteHistoryItem, rhs: AthleteHistoryItem) -> Bool { lhs.id == rhs.id }
 }
 
 private struct AthleteHistoryChip: View {

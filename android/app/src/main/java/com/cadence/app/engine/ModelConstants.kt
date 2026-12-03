@@ -112,8 +112,21 @@ object ModelConstants {
     const val CAP_DECAY_GRACE_DAYS = 14
     const val CAP_DECAY_BLOCK_DAYS = 14
 
-    // --- Strength progression ---
-    const val STRENGTH_RESET_GAP_MONTHS = 3
+    // --- Cost divisor (web v53): session load = total cost ÷ divisor. ---
+    /** Calibrated on a real anchor, not picked: the Dec 2, 2026 legs session's logged cost is 3,721 kg, and the RPE×duration estimate for that same session — 47 min, no RPE — is 47 × 0.95 ≈ 45 load. 3721 ÷ 45 ≈ 82.7 kg of cost per load unit. Tunable in Debug → Model tuning. */
+    const val STRENGTH_COST_DIVISOR_DEFAULT = 82.7
+    const val STRENGTH_COST_ANCHOR_KG = 3721.0
+    const val STRENGTH_COST_ANCHOR_LOAD = 45.0
+
+    // --- RPE derivative model (web v57): the ONE progression engine. ---
+    /** Owned bar for cycling chains: two sessions at RPE <= 5 in the same rung. */
+    const val CYCLING_OWNED_RPE_MAX = 5
+    const val CYCLING_OWNED_SESSIONS = 2
+    /** Form gate on all up moves: TSB >= floor AND ACWR <= 1.3. Decreases never blocked. */
+    const val CHAIN_FORM_GATE_ACWR = 1.3
+    /** Small-dose eccentric cap: 2 sets x 3 reps until the strict version is owned. */
+    const val SMALL_DOSE_MAX_SETS = 2
+    const val SMALL_DOSE_MAX_REPS = 3
 
     // --- Defaults shipped with the app (empty app; user sets these) ---
     const val DEFAULT_FTP_WATTS = 0 // 0 = unset; never invent an FTP

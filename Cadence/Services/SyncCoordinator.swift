@@ -60,7 +60,7 @@ public enum SyncCoordinator {
             let weekRides = rides.filter { $0.source == source && inWeek($0.startDate) }
             let weekStrength = strengthSessions.filter { $0.source == source && inWeek($0.date) }
             let load = weekRides.compactMap { $0.loadForPMC() }.reduce(0, +)
-                + weekStrength.compactMap(\.sessionRPELoad).reduce(0, +)
+                + weekStrength.map(\.sessionLoad).reduce(0, +)
             var landed: [String] = []
             if !weekRides.isEmpty { landed.append("\(weekRides.count) ride\(weekRides.count == 1 ? "" : "s")") }
             if !weekStrength.isEmpty { landed.append("\(weekStrength.count) strength session\(weekStrength.count == 1 ? "" : "s")") }

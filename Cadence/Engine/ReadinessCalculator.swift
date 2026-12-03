@@ -155,6 +155,9 @@ public struct ReadinessInput: Sendable {
     public var checkIn: ReadinessCheckIn?
     /// Yesterday's stacking state against today's plan.
     public var stacking: StackingState
+    /// Whether today plans hard work (a quality ride or hard legs).
+    /// Decides the hard variant of the go/keep/ease readback.
+    public var plannedHard: Bool
     /// Date of the newest input each factor read, for Debug provenance.
     /// Keys: "sleep", "sleepHist", "hrv", "rhr", "load", "recovery",
     /// "feel", "stacking".
@@ -179,6 +182,7 @@ public struct ReadinessInput: Sendable {
         daysSinceLastHard: Int? = nil,
         checkIn: ReadinessCheckIn? = nil,
         stacking: StackingState = .none,
+        plannedHard: Bool = false,
         inputDates: [String: Date] = [:]
     ) {
         self.sleepHours = sleepHours
@@ -199,6 +203,7 @@ public struct ReadinessInput: Sendable {
         self.daysSinceLastHard = daysSinceLastHard
         self.checkIn = checkIn
         self.stacking = stacking
+        self.plannedHard = plannedHard
         self.inputDates = inputDates
     }
 }
@@ -469,27 +474,69 @@ public enum ReadinessCalculator {
         // the owner tuned a weight to 0 — in which case it is out by choice).
         let presentCount = present.count
         guard totalWeight > 0, presentCount > 0 else {
-            return ReadinessResult(score: nil, band: nil, factors: factors, confidence: .low, recommendation: .keep, recommendationText: "Not enough logged data yet.")
+            return ReadinessResult(score: nil, band: nil, factors: factors, confidence: .low, recommendation: .keep, recommendationText: "You can log today as it comes — there isn't enough logged yet for a call.")
         }
         let score = min(100, max(1, Int((weightedSum / totalWeight).rounded())))
         let band = ReadinessBand.band(forScore: score)
         let confidence: ReadinessConfidence = presentCount >= 6 ? .high : presentCount >= 4 ? .medium : .low
         let recommendation: ReadinessRecommendation
         let recommendationText: String
+        // Coach decision voice (Montis (a)): EVERY branch is a single
+        // positive "You can…" statement — can, never should/must.
+        // The hard variant applies when today plans hard work.
         switch score {
         case 75...:
             recommendation = .go
-            recommendationText = "Go as planned."
+            recommendationText = input.plannedHard
+                ? "You can go as planned — today is a good day to add stress."
+                : "You can go as planned."
         case 50..<75:
             recommendation = .keep
-            recommendationText = "Keep it — trim the top end."
+            recommendationText = input.plannedHard
+                ? "You can ride today as planned, with the top end trimmed."
+                : "You can go as planned."
         case 25..<50:
             recommendation = .ease
-            recommendationText = "Keep it genuinely easy today."
+            recommendationText = input.plannedHard
+                ? "You can swap the hard work for easy today."
+                : "You can keep it genuinely easy today."
         default:
             recommendation = .rest
-            recommendationText = "Rest today."
+            recommendationText = "You can rest today and let form come back."
         }
         return ReadinessResult(score: score, band: band, factors: factors, confidence: confidence, recommendation: recommendation, recommendationText: recommendationText)
+    }
+
+    /// "Rule that fired" line for Debug: the readiness band with the
+    /// live numbers behind the call — form vs floor, ACWR, and whether
+    /// a rest trigger fired. E.g. "Rule: readiness band (Moderate 69)
+    /// — form +5 vs floor −25 · ACWR 0.70 · no rest trigger fired".
+    public static func ruleFired(
+        band: ReadinessBand?, score: Int?,
+        formTSB: Double?, formFloor: Double,
+        acwr: Double?, acwrTrigger: Double = 1.3,
+        restTriggerFired: Bool = false
+    ) -> String {
+        let bandText: String
+        if let band, let score {
+            bandText = "readiness band (\(band.rawValue) \(score))"
+        } else {
+            bandText = "no readiness band — not enough logged yet"
+        }
+        let formText: String
+        if let formTSB {
+            let sign = formTSB >= 0 ? "+" : ""
+            formText = "form \(sign)\(Int(formTSB.rounded())) vs floor \(Int(formFloor))"
+        } else {
+            formText = "form unknown vs floor \(Int(formFloor))"
+        }
+        let acwrText: String
+        if let acwr {
+            acwrText = String(format: "ACWR %.2f", acwr)
+        } else {
+            acwrText = "ACWR unknown (needs 28 days)"
+        }
+        let restText = restTriggerFired ? "rest trigger fired" : "no rest trigger fired"
+        return "Rule: \(bandText) — \(formText) · \(acwrText) · \(restText)"
     }
 }

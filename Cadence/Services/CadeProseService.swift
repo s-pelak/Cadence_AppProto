@@ -32,13 +32,29 @@ public struct TodayTake: Sendable {
     public let change: String
     /// Whether CGM covered the session window.
     public let glucoseCovered: Bool
+    /// Named-exercise progression moves from the record — exercise
+    /// NAMES only, e.g. "the goblet squat". No numbers in the
+    /// paragraph itself — the sentence names the exercise only.
+    public let progressionMoves: [String]
 
-    public init(kind: String, evidence: String, change: String, glucoseCovered: Bool) {
+    public init(kind: String, evidence: String, change: String, glucoseCovered: Bool, progressionMoves: [String] = []) {
         self.kind = kind
         self.evidence = evidence
         self.change = change
         self.glucoseCovered = glucoseCovered
+        self.progressionMoves = progressionMoves
     }
+}
+
+/// Easier / Harder / Clear readbacks (Montis (a)): single positive
+/// "You can…" statements, can never should/must.
+public enum CadeReadbacks {
+    public static let easier = "You picked the easier version — that's on the plan now."
+    public static let harder = "You picked the harder version — that's on the plan now."
+    public static let cleared = "Your call is cleared — the plan is back as written."
+    public static let requestedEasier = "You can ride the easier version — that's on the plan now."
+    public static let appliedSuggestion = "Applied — that's on the plan now."
+    public static let requestedRest = "You can take it easy today — an easy endurance ride is on the table."
 }
 
 public protocol CadeProseService: Sendable {
@@ -82,6 +98,13 @@ public struct TemplateCadeProseService: CadeProseService {
             sentences.append("The body looks ready, so the plan can hold its hard day — no change to today.")
         default:
             sentences.append("Nothing changes off this session — no change.")
+        }
+        // Named-exercise progression sentence (v53): names the
+        // exercise only, never a number — the paragraph stays
+        // number-free. E.g. "Next time, the goblet squat moves."
+        if !take.progressionMoves.isEmpty {
+            let names = take.progressionMoves.prefix(2).joined(separator: " and ")
+            sentences.append("Next time, \(names) move\(take.progressionMoves.count > 1 ? "" : "s").")
         }
         sentences.append(take.glucoseCovered
             ? "Glucose stayed steady through the session."

@@ -15,7 +15,7 @@ import Foundation
 import SwiftData
 
 /// Muscle groups the coaching model budgets across all sports.
-enum TrainMuscleGroup: String, CaseIterable, Hashable {
+enum TrainMuscleGroup: String, CaseIterable, Hashable, Codable {
     case legs
     case armsShoulders = "arms/shoulders"
     case backLats = "back/lats"
@@ -81,6 +81,46 @@ struct TrainExercise: Identifiable, Hashable {
 
 /// The full 50-exercise library.
 enum ExerciseLibrary {
+    /// The web library bridge: all ~172 chain entries from the web
+    /// app's STRENGTH_LIBRARY, mapped onto TrainExercise rows so the
+    /// builder can prescribe any gym equipment kind (cable, machine,
+    /// rings/suspension, sandbag, landmine, trap bar, EZ bar, battle
+    /// ropes, med ball, vest, barbell, dumbbell, kettlebell, band,
+    /// bodyweight). Equipment stays the web's raw string — the
+    /// builder's equipment gate matches it against the user's owned
+    /// list. Muscle group comes from the entry's primary muscles;
+    /// session kind from its pattern (squat/hinge/carry → legs,
+    /// everything else → upper+core; core patterns land in upper+core
+    /// alongside the core work). The 50-exercise `all` stays the
+    /// curated home-gym default; `webAll` is the full bridge.
+    static let webAll: [TrainExercise] = strengthLibrary.map { entry in
+        let primary = entry.primary.first ?? ""
+        let group: TrainMuscleGroup
+        switch primary {
+        case "Quads", "Glutes", "Hamstrings", "Calves", "Adductors", "Hip flexors":
+            group = .legs
+        case "Back", "Lats", "Biceps":
+            group = .backLats
+        case "Chest", "Triceps":
+            group = .chest
+        case "Shoulders":
+            group = .armsShoulders
+        default:
+            group = .core
+        }
+        let kind: TrainSessionKind
+        switch entry.pattern {
+        case "squat", "squat-single", "hinge", "carry":
+            kind = .legs
+        default:
+            kind = .upperCore
+        }
+        return TrainExercise(
+            entry.name, group, entry.equip, kind,
+            isBodyweight: entry.equip == "bodyweight",
+            isTimed: entry.seconds != nil)
+    }
+
     static let all: [TrainExercise] = [
         // Session A — legs (20)
         TrainExercise("Goblet squat", .legs, "Kettlebell", .legs),

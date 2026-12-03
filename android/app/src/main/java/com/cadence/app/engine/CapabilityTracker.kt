@@ -37,10 +37,15 @@ object CapabilityTracker {
     /**
      * Level after one completed session in the zone.
      * - completedAtTarget: the session hit its prescribed target.
-     * - rpe: session RPE, when logged. Null RPE means the level moves
-     *   only on completion, never on feel.
-     * No history yet: a first completed session establishes level 1
-     * (or 2 when it was nailed outright). Nothing is assumed.
+     * - rpe: session RPE, when logged.
+     *
+     * CORRECTED RULE (web v57): completion proves CAPABILITY, not ease —
+     * a completed session with NO RPE logged HOLDS the level, never moves
+     * it up; only an RPE can move a rung up (the RPE derivative model in
+     * RpeProgressionEngine owns rung movement). The old rule that a
+     * completed session with no RPE moved the level up is superseded and
+     * removed. A completed session at RPE <= 5 (the owned bar) moves up;
+     * RPE 9-10 holds (a struggle, not a nail); missed targets step down.
      */
     fun levelAfterSession(
         currentLevel: Int?,
@@ -48,17 +53,15 @@ object CapabilityTracker {
         rpe: Int?,
         targetRPE: Int? = null
     ): Int {
-        val current = currentLevel ?: return if (completedAtTarget) 2 else 1
+        val current = currentLevel ?: return if (completedAtTarget && rpe != null && rpe <= OWNED_RPE_MAX) 2 else 1
         var level = current
         if (completedAtTarget) {
-            // Nailed it at or below the target RPE -> move up.
-            if (rpe != null && targetRPE != null && rpe <= targetRPE) {
-                level += 1
-            } else if (rpe == null) {
+            // Owned: RPE <= 5 at target -> move up (the repeatability bar).
+            if (rpe != null && rpe <= OWNED_RPE_MAX) {
                 level += 1
             }
-            // Completed at target but harder than expected (RPE 9-10)
-            // is a struggle, not a nail — hold, don't progress.
+            // No RPE: hold. Completion alone never moves a rung up.
+            // Completed at target but RPE 9-10 is a struggle — hold, don't progress.
             if (rpe != null && rpe >= 9) {
                 level = current
             }
@@ -67,6 +70,13 @@ object CapabilityTracker {
             level -= 1
         }
         return level.coerceIn(minLevel, maxLevel)
+    }
+
+    companion object {
+        /** Owned bar (web v57): two sessions at RPE <= 5 in the same rung. */
+        const val OWNED_RPE_MAX = 5
+        /** Capability window (web v57): best mean-max power in the last 42 days. */
+        const val CAPABILITY_WINDOW_DAYS = 42
     }
 
     /**

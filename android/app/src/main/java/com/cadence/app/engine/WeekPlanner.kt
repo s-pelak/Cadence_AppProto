@@ -68,6 +68,15 @@ object WeekPlanner {
         "Chest" to weeklyBudgetLoad * ModelConstants.SPLIT_CHEST
     )
 
+    /**
+     * Session sub-budgets (web v53): the weekly budget split by each
+     * session's share of the week's planned load — sub-budget =
+     * weekly budget × session planned load ÷ week planned load.
+     * At 8 h/week, push 4: weekly budget is 484 load.
+     */
+    fun sessionSubBudgets(weeklyBudgetLoad: Double, plannedLoads: Map<String, Double>): Map<String, Double> =
+        StrengthProgression.subBudgets(weeklyBudgetLoad, plannedLoads)
+
     fun planWeek(
         hoursPerWeek: Double,
         push: Int,

@@ -7,9 +7,11 @@
 // The maths is owned by the engine builder — FormCalculator — so nothing
 // here re-implements the Coggan PMC. Loads come from Ride.loadForPMC()
 // (stored TSS, or session-RPE where no TSS exists) and
-// StrengthSession.sessionRPELoad (RPE × elapsed minutes, nil without
-// both). Days with no load count as 0 — the lines break across long gaps
-// instead of interpolating across them.
+// StrengthSession.sessionLoad (cost-derived when the session has a cost,
+// else the session-RPE estimate — never a flat per-minute guess, and
+// never 0 for a session with sets but no RPE). Days with no load count
+// as 0 — the lines break across long gaps instead of interpolating
+// across them.
 //
 // Form is shown in TSS points, not as a percentage.
 
@@ -34,8 +36,10 @@ func coachDailyLoads(
     }
     for session in strengthSessions {
         let day = calendar.startOfDay(for: session.date)
-        guard day >= start, let load = session.sessionRPELoad else { continue }
-        dailyLoad[day, default: 0] += load
+        // An empty session (no exercises, no RPE) contributes no load —
+        // the strengthTss fallback must never invent load for it.
+        guard day >= start, !session.exercises.isEmpty || session.rpe != nil else { continue }
+        dailyLoad[day, default: 0] += session.sessionLoad
     }
     return (0..<days).compactMap { offset in
         guard let date = calendar.date(byAdding: .day, value: offset, to: start) else { return nil }

@@ -73,6 +73,7 @@ struct DebugView: View {
                 whatIfSection
                 exportSection
                 readinessSection
+                rpeModelSection
                 pmcSection
                 capsSection
                 capabilitySection
@@ -166,6 +167,16 @@ struct DebugView: View {
                 onChange: { tuning.acwrTrigger = $0; tuning.save() },
                 onReset: { tuning.reset("acwrTrigger"); tuning.save() }
             )
+            tuningRow(
+                label: "Strength cost divisor", value: tuning.effectiveStrengthCostDivisor,
+                range: 40...120, step: 0.1,
+                isOverridden: tuning.strengthCostDivisor != nil,
+                onChange: { tuning.strengthCostDivisor = $0; tuning.save() },
+                onReset: { tuning.reset("strengthCostDivisor"); tuning.save() }
+            )
+            Text("Strength load = cost ÷ divisor. Cost = sets × reps × weight, per-side doubled. Calibrated on the Dec 2 legs session: 3,721 kg ÷ 45 load ≈ 82.7. Single anchor — flagged in Learn.")
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
 
             Text("Form floors")
                 .font(.system(size: 15, weight: .semibold))
@@ -397,6 +408,17 @@ struct DebugView: View {
                 Text("Confidence: \(readiness.confidence.rawValue) · \(readiness.recommendationText)")
                     .font(.system(size: 13))
                     .foregroundStyle(.secondary)
+                // "Rule that fired" (Montis (a)): the band with the
+                // live numbers behind the call.
+                let points = coachBuildPMCSeries(rides: rides, strengthSessions: strengthSessions)
+                let tsb = points.last?.tsb
+                let acwr = coachACWR(points: points)
+                Text(ReadinessCalculator.ruleFired(
+                    band: readiness.band, score: readiness.score,
+                    formTSB: tsb, formFloor: ModelTuning.formFloor(store.aggressiveness),
+                    acwr: acwr, acwrTrigger: tuning.effectiveAcwrTrigger))
+                    .font(.system(size: 13, design: .monospaced))
+                    .foregroundStyle(.secondary)
                 ForEach(readiness.factors) { factor in
                     VStack(alignment: .leading, spacing: 2) {
                         HStack {
@@ -425,6 +447,55 @@ struct DebugView: View {
             } else {
                 emptyText("No readiness inputs yet — no sleep, HRV, form, or load to break down. Readiness shows \"Not enough data yet\" on Coach.")
             }
+        }
+    }
+
+    // MARK: - RPE model (v57 — the ONE engine)
+
+    /// Per-zone RPE decision, derivatives, signal source, hold reasons
+    /// and which input triggered adaptation — from the rides' stored
+    /// chain fields (power-inferred, never the title). Zones with no
+    /// mapped rides show their seed rung, honestly.
+    private var rpeModelSection: some View {
+        debugSection(title: "RPE model — per-zone decision") {
+            let points = coachBuildPMCSeries(rides: rides, strengthSessions: strengthSessions)
+            let tsb = points.last?.tsb ?? 0
+            let acwr = coachACWR(points: points)
+            let formOk = tsb >= ModelTuning.formFloor(store.aggressiveness) && (acwr ?? 0) <= tuning.effectiveAcwrTrigger
+            let mapped = rides.compactMap(\.chainSignal)
+            if mapped.isEmpty {
+                emptyText("No rides mapped to a chain yet — chain matching reads the .fit power stream, never the title. The seed rung applies until a ride is mapped.")
+            } else {
+                let states = cyclingChainState(rides: mapped, formOk: formOk, seeds: [:])
+                ForEach(CyclingZone.allCases, id: \.self) { zone in
+                    if let z = states[zone], z.demonstratedRung >= 0 {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(zone.label) — demonstrated \(z.demonstratedLabel ?? "seed")\(z.currentPct.map { " @ \(Int($0 * 100))% FTP" } ?? "")")
+                                .font(.system(size: 15, weight: .semibold))
+                            Text("Decision: \(z.decision.rawValue)\(z.nextLabel != z.demonstratedLabel ? " → \(z.nextLabel)" : "")\(z.nextPct.map { " @ \(Int($0 * 100))% FTP" } ?? "")\(z.holdCode.map { " · hold: \($0)" } ?? "")")
+                                .font(.system(size: 13))
+                                .foregroundStyle(.secondary)
+                            if let reason = z.holdReason, !reason.isEmpty {
+                                Text(reason).font(.system(size: 13)).foregroundStyle(.secondary)
+                            }
+                            if let unlock = z.holdUnlock, !unlock.isEmpty {
+                                Text("Unlock: \(unlock)").font(.system(size: 13)).foregroundStyle(.secondary)
+                            }
+                            Text("Signal source: \(z.signalSource) · last RPEs: \(z.lastRpes.map(String.init).joined(separator: ", ")) · form gate \(formOk ? "open" : "closed") · \(z.rule)")
+                                .font(.system(size: 12))
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 2)
+                        Divider()
+                    }
+                }
+            }
+            Text("Engine: last two RPEs in the same rung, power on target. ≤2 once → up; two ≤5 → up; 7→5 hold %FTP +2; 5→7 hold %FTP −2; 5→8+ down; two 8s hold; three 8s → %FTP −4 or down at floor; ≥9 once → down. No RPE → hold, never up. Up-moves form-gated (TSB ≥ floor, ACWR ≤ 1.3); down-moves never blocked.")
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+            Text("Audit trail — sub-budget / cost: weekly budget 484 = 8 h × 55 → base 440 · × 1.1 (push 4); a session's sub-budget is its planned-load share; strength load = cost ÷ 82.7 (single anchor, flagged). Chain graduation: prescribe only at/below the demonstrated rung; graduate only on an OWNED rung (topped + low RPE, twice in a row).")
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -537,7 +608,7 @@ struct DebugView: View {
             sessions.append((sport: ride.sport, sessionKind: "ride", load: ride.loadTSS ?? 0))
         }
         for session in strengthSessions where session.date >= weekAgo {
-            sessions.append((sport: .strength, sessionKind: session.sessionKind.rawValue, load: Double(session.rpe ?? 0) * 40))
+            sessions.append((sport: .strength, sessionKind: session.sessionKind.rawValue, load: session.sessionLoad))
         }
         let selected = Set(store.settings.selectedSports.compactMap(Sport.init(rawValue:)))
         let experienceBySport = AppStore.decodeStringDict(store.settings.experiencePerSportJSON)
@@ -559,6 +630,9 @@ struct DebugView: View {
             let weekEnd = calendar.date(byAdding: .day, value: 7, to: weekStart) ?? Date()
             let weekLoad = rides.filter { $0.startDate >= weekStart && $0.startDate < weekEnd }
                 .reduce(0) { $0 + ($1.loadTSS ?? 0) }
+                + strengthSessions.filter { $0.date >= weekStart && $0.date < weekEnd }
+                .reduce(0) { $0 + $1.sessionLoad }
+            let budget = AdaptationEngine.weeklyLoadBudget(hoursPerWeek: store.settings.maxHoursPerWeek, push: store.aggressiveness)
             let planSettings = store.fetchOrCreateTrainingPlanSettings()
             let shape = AdaptationEngine.weekShape(
                 hoursPerWeek: store.settings.maxHoursPerWeek,
@@ -568,7 +642,10 @@ struct DebugView: View {
                 restDays: planSettings.restDaysPerWeek
             )
             debugRow(label: "Load so far this week", value: "\(Int(weekLoad))")
-            debugRow(label: "Weekly load budget", value: "\(Int(AdaptationEngine.weeklyLoadBudget(hoursPerWeek: store.settings.maxHoursPerWeek, push: store.aggressiveness)))")
+            debugRow(label: "Weekly load budget", value: "\(Int(budget))")
+            Text("\(Int(store.settings.maxHoursPerWeek)) h × 55 → base \(Int(max(160, store.settings.maxHoursPerWeek * 55))) · × \(String(format: "%.1f", ModelTuning.pushMultiplier(store.aggressiveness))) (push \(store.aggressiveness)) = \(Int(budget)) load")
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
             debugRow(label: "Pool", value: "\(shape.poolMinutes) min")
             debugRow(label: "Quality", value: "\(shape.qualityMinutes) min × \(shape.qualityCount)")
             debugRow(label: "Long ride", value: "\(shape.longMinutes) min")

@@ -46,7 +46,7 @@ class CadenceRepository(private val context: Context) {
 
     private val db: AppDatabase = Room.databaseBuilder(
         context, AppDatabase::class.java, "cadence.db"
-    ).build()
+    ).addMigrations(AppDatabase.MIGRATION_1_2).build()
 
     private val _rides = MutableStateFlow<List<Ride>>(emptyList())
     val rides: Flow<List<Ride>> = _rides.asStateFlow()
@@ -82,9 +82,138 @@ class CadenceRepository(private val context: Context) {
 
     // --- Rides ---
 
+    /**
+     * Save a ride, applying the P0 cross-source dedupe FIRST: same date
+     * + distance within 0.02 km (starts within 75 min when both carry
+     * one) is the same real ride. The richest row is kept (.fit first,
+     * then intervals with power/NP, then Apple Health) and the
+     * incoming row's missing fields (start time first of all) fill the
+     * keeper's gaps — never a second row for the same ride.
+     */
     suspend fun saveRide(ride: Ride) {
-        db.rideDao().upsert(ride.toEntity())
+        val existing = db.rideDao().all().map { it.toModel() }
+        val dup = existing.firstOrNull {
+            it.id != ride.id && com.cadence.app.engine.RideDedupe.isSameRide(it.identity(), ride.identity())
+        }
+        if (dup != null) {
+            db.rideDao().upsert(mergeRideKeeper(dup, ride).toEntity())
+        } else {
+            db.rideDao().upsert(ride.toEntity())
+        }
         refreshAll()
+    }
+
+    /** Richness rank for the P0 merge keeper: fit > intervals-with-power > intervals > apple-health > manual. */
+    private fun rideRichness(ride: Ride): Int {
+        val base = when (ride.source) {
+            RideSource.FIT_FILE -> 100
+            RideSource.INTERVALS_IMPORT -> if (ride.normalizedPowerW != null || ride.avgPowerW != null) 60 else 50
+            RideSource.APPLE_HEALTH -> 30
+            else -> 40
+        }
+        var score = base
+        if (ride.fitFilePath != null) score += 10
+        for (v in listOf(ride.avgPowerW, ride.normalizedPowerW, ride.avgHRBpm, ride.maxHRBpm, ride.rpe)) {
+            if (v != null) score += 1
+        }
+        if (ride.distanceKm != null) score += 1
+        return score
+    }
+
+    /** Merge a duplicate into the richer keeper, filling only the keeper's gaps (never overwriting values it already has). */
+    private fun mergeRideKeeper(a: Ride, b: Ride): Ride {
+        val (keeper, donor) = if (rideRichness(a) >= rideRichness(b)) a to b else b to a
+        return keeper.copy(
+            startDate = keeper.startDate,
+            avgPowerW = keeper.avgPowerW ?: donor.avgPowerW,
+            normalizedPowerW = keeper.normalizedPowerW ?: donor.normalizedPowerW,
+            avgHRBpm = keeper.avgHRBpm ?: donor.avgHRBpm,
+            maxHRBpm = keeper.maxHRBpm ?: donor.maxHRBpm,
+            distanceKm = keeper.distanceKm ?: donor.distanceKm,
+            rpe = keeper.rpe ?: donor.rpe,
+            fitFilePath = keeper.fitFilePath ?: donor.fitFilePath,
+            externalActivityId = keeper.externalActivityId ?: donor.externalActivityId,
+            chainZone = keeper.chainZone ?: donor.chainZone,
+            chainRung = keeper.chainRung ?: donor.chainRung,
+            chainSource = keeper.chainSource ?: donor.chainSource,
+            chainNote = keeper.chainNote.ifEmpty { donor.chainNote },
+            objVerdict = keeper.objVerdict ?: donor.objVerdict
+        )
+    }
+
+    /**
+     * One-time P0 data repair (idempotent): merge duplicate ride rows
+     * by the cross-source identity rule and expire coach overrides
+     * that re-validation rejects. Returns (deleted ride ids, expired
+     * override names) so the repair is fully auditable.
+     */
+    suspend fun runP0Repair(libraryNames: Set<String>): Pair<List<String>, List<String>> {
+        val expired = revalidateCoachOverrides(libraryNames)
+        val rows = db.rideDao().all().map { it.toModel() }
+        val deleted = mutableListOf<String>()
+        val byDate = rows.groupBy { it.startDate.toLocalDate().toString() }
+        for (dayRows in byDate.values) {
+            val clusters = mutableListOf<MutableList<Ride>>()
+            val withDist = dayRows.filter { it.distanceKm != null }.sortedWith(compareBy<Ride> { it.distanceKm }.thenBy { it.id })
+            for (r in withDist) {
+                val last = clusters.lastOrNull()
+                val tail = last?.lastOrNull()
+                if (last != null && tail?.distanceKm != null &&
+                    kotlin.math.abs(r.distanceKm!! - tail.distanceKm) <= com.cadence.app.engine.RideDedupe.DISTANCE_TOLERANCE_KM
+                ) last.add(r) else clusters.add(mutableListOf(r))
+            }
+            val noDist = dayRows.filter { it.distanceKm == null }.groupBy { it.durationSec }
+            for (arr in noDist.values) clusters.add(arr.toMutableList())
+            for (cluster in clusters) {
+                if (cluster.size < 2) continue
+                val ordered = cluster.sortedWith(compareByDescending<Ride> { rideRichness(it) }.thenBy { it.id })
+                val keeper = ordered.first()
+                var merged = keeper
+                for (donor in ordered.drop(1)) merged = mergeRideKeeper(merged, donor)
+                db.rideDao().upsert(merged.toEntity())
+                for (donor in ordered.drop(1)) {
+                    db.rideDao().deleteById(donor.id)
+                    deleted.add(donor.id)
+                }
+            }
+        }
+        if (deleted.isNotEmpty()) refreshAll()
+        return deleted to expired
+    }
+
+    /**
+     * Override re-validation (P0): reject overrides whose exercise is
+     * not in the library, and canonicalise names to the library
+     * spelling. Returns the names expired (deleted).
+     */
+    suspend fun revalidateCoachOverrides(libraryNames: Set<String>): List<String> {
+        val rows = db.coachOverrideDao().all()
+        val nowMs = System.currentTimeMillis()
+        val expired = mutableListOf<String>()
+        for (row in rows) {
+            val canonical = libraryNames.firstOrNull { it.equals(row.exercise, ignoreCase = true) }
+            val stale = row.expiresAtEpochMs != null && row.expiresAtEpochMs <= nowMs
+            if (canonical == null || stale) {
+                db.coachOverrideDao().delete(row.exercise)
+                expired.add(row.exercise)
+            } else if (canonical != row.exercise) {
+                db.coachOverrideDao().delete(row.exercise)
+                db.coachOverrideDao().upsert(row.copy(exercise = canonical))
+            }
+        }
+        return expired.sorted()
+    }
+
+    /** Live, unexpired override weight for an exercise at plan time, or null. Overrides never write into the progression record. */
+    suspend fun liveOverrideKg(exercise: String): Double? {
+        val row = db.coachOverrideDao().byExercise(exercise) ?: return null
+        val nowMs = System.currentTimeMillis()
+        if (row.expiresAtEpochMs != null && row.expiresAtEpochMs <= nowMs) return null
+        return row.weightKg
+    }
+
+    suspend fun saveCoachOverride(exercise: String, weightKg: Double, expiresAtEpochMs: Long? = null) {
+        db.coachOverrideDao().upsert(CoachOverrideEntity(exercise, weightKg, expiresAtEpochMs))
     }
 
     /** Store a .fit file's bytes under internal storage; returns the stored path. */
@@ -131,6 +260,12 @@ class CadenceRepository(private val context: Context) {
                 source = RideSource.INTERVALS_IMPORT,
                 syncStatus = RideSyncStatus.SYNCED
             )
+            // Cross-source dedupe (P0): the same real ride already logged
+            // from a .fit file or Apple Health is skipped, never duplicated.
+            val alreadyLogged = db.rideDao().all().map { it.toModel() }.any { existing ->
+                com.cadence.app.engine.RideDedupe.isSameRide(existing.identity(), ride.identity())
+            }
+            if (alreadyLogged) continue
             db.rideDao().upsert(ride.toEntity())
             imported++
         }
@@ -178,8 +313,88 @@ class CadenceRepository(private val context: Context) {
 
     suspend fun saveStrengthSession(session: StrengthSession) {
         db.strengthDao().upsert(session.toEntity())
+        // RPE persistence end-to-end: the session RPE (and per-set RPEs
+        // in exercisesJson) is stored in the same upsert as the sets, so
+        // it survives reload and crash-restore; the logger prompts for
+        // it and backfills it onto sessions saved without one.
+        recomputeProgressionForSession(session)
         refreshAll()
         evaluateBadges()
+    }
+
+    /**
+     * Recompute the per-exercise progression records for every exercise
+     * in this session, from logged history ALONE (overrideKg = null,
+     * non-light). The record is the planning source of truth; a live
+     * override applies at plan time only, never here.
+     */
+    suspend fun recomputeProgressionForSession(
+        session: StrengthSession,
+        rackKg: List<Double> = emptyList(),
+        bodyKg: Double? = null,
+        library: (String) -> com.cadence.app.engine.StrengthProgression.LibExercise? =
+            { name -> com.cadence.app.engine.StrengthLibraryData.libExerciseFor(name) }
+    ) {
+        val allSessions = db.strengthDao().all().map { it.toModel() }
+        for (exercise in session.exercises) {
+            val name = exercise.exerciseName
+            val sets = allSessions.flatMap { s ->
+                s.exercises.filter { it.exerciseName == name }.flatMap { ex ->
+                    ex.sets.map { set ->
+                        com.cadence.app.engine.StrengthProgression.LoggedSetInput(
+                            sessionId = s.id, date = s.date.toLocalDate().toString(),
+                            sessionRpe = s.rpe, weightKg = set.weightKg,
+                            bodyweight = set.weightKg == null,
+                            reps = set.actualReps, seconds = null,
+                            perSide = false, completed = set.completed
+                        )
+                    }
+                }
+            }
+            val lib = library(name)
+            val record = com.cadence.app.engine.StrengthProgression.deriveProgressionRecord(
+                exercise = name, lib = lib, sets = sets, rack = rackKg, bodyKg = bodyKg
+            )
+            if (record == null) {
+                db.exerciseProgressionDao().delete(name)
+            } else {
+                val (lo, hi) = if (lib != null) com.cadence.app.engine.StrengthProgression.targetRange(lib) else (null to null)
+                db.exerciseProgressionDao().upsert(
+                    ExerciseProgressionEntity(
+                        exercise = name, lastSessionId = record.lastSessionId,
+                        lastDate = record.lastDate, lastTopWeightKg = record.lastTopWeightKg,
+                        lastBestReps = record.lastBestReps, lastBestSeconds = record.lastBestSeconds,
+                        lastSetsLogged = record.lastSetsLogged, lastSetsCompleted = record.lastSetsCompleted,
+                        lastSessionRpe = record.lastSessionRpe,
+                        bestWeightKg = record.bestWeightKg,
+                        bestRepsAtBestWeight = record.bestRepsAtBestWeight,
+                        targetLo = lo, targetHi = hi, targetLabel = lib?.target ?: "",
+                        vsTarget = record.vsTarget, nextWeightKg = record.nextWeightKg,
+                        nextReps = record.nextReps, nextSets = record.nextSets,
+                        direction = record.direction, note = record.note,
+                        nextExercise = record.nextExercise, prevOwned = record.prevOwned,
+                        costKg = record.costKg, updatedAtEpochMs = System.currentTimeMillis()
+                    )
+                )
+            }
+        }
+    }
+
+    /** All progression records, for the Coach / Debug views. */
+    suspend fun allProgressionRecords(): List<ExerciseProgressionEntity> =
+        db.exerciseProgressionDao().all()
+
+    // --- Intervals push tracking ---
+
+    suspend fun pushedEventsForWeek(monday: LocalDate): List<IntervalsPushedEventEntity> =
+        db.intervalsPushedEventDao().forWeek(monday.toEpochDay())
+
+    suspend fun savePushedEvents(events: List<IntervalsPushedEventEntity>) {
+        db.intervalsPushedEventDao().upsertAll(events)
+    }
+
+    suspend fun deletePushedEventsForWeek(monday: LocalDate) {
+        db.intervalsPushedEventDao().deleteWeek(monday.toEpochDay())
     }
 
     suspend fun saveRaceEvent(event: RaceEvent) {
@@ -234,6 +449,9 @@ class CadenceRepository(private val context: Context) {
         db.badgeDao().deleteAll()
         db.adaptationDao().deleteAll()
         db.syncRunDao().deleteAll()
+        db.exerciseProgressionDao().deleteAll()
+        db.intervalsPushedEventDao().deleteAll()
+        db.coachOverrideDao().deleteAll()
         File(context.filesDir, "fitFiles").deleteRecursively()
         db.badgeDao().upsertAll(badgeDefinitions().map { it.toEntity() })
         refreshAll()
@@ -442,7 +660,9 @@ private fun Ride.toEntity() = RideEntity(
     avgHRBpm = avgHRBpm, maxHRBpm = maxHRBpm, avgCadenceRpm = avgCadenceRpm,
     loadTSS = loadTSS, rpe = rpe, readinessNote = readinessNote,
     source = source.rawValue, syncStatus = syncStatus.rawValue,
-    timestampFixed = timestampFixed, fitFilePath = fitFilePath
+    timestampFixed = timestampFixed, fitFilePath = fitFilePath,
+    chainZone = chainZone, chainRung = chainRung, chainSource = chainSource,
+    chainNote = chainNote, objVerdict = objVerdict
 )
 
 private fun RideEntity.toModel() = Ride(
@@ -456,7 +676,9 @@ private fun RideEntity.toModel() = Ride(
     loadTSS = loadTSS, rpe = rpe, readinessNote = readinessNote,
     source = RideSource.entries.firstOrNull { it.rawValue == source } ?: RideSource.MANUAL,
     syncStatus = RideSyncStatus.entries.firstOrNull { it.rawValue == syncStatus } ?: RideSyncStatus.NOT_SYNCED,
-    timestampFixed = timestampFixed, fitFilePath = fitFilePath
+    timestampFixed = timestampFixed, fitFilePath = fitFilePath,
+    chainZone = chainZone, chainRung = chainRung, chainSource = chainSource,
+    chainNote = chainNote, objVerdict = objVerdict
 )
 
 private fun StrengthSession.toEntity() = StrengthSessionEntity(

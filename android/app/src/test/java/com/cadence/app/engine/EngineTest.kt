@@ -205,7 +205,10 @@ class EngineTest {
     }
 
     @Test fun `first completed session establishes level 1 or 2, nothing assumed`() {
-        assertEquals(2, CapabilityTracker.levelAfterSession(null, true, null))
+        // Corrected rule (web v57): completion with no RPE HOLDS at level 1 —
+        // completion proves capability, not ease; only an RPE moves a rung up.
+        assertEquals(1, CapabilityTracker.levelAfterSession(null, true, null))
+        assertEquals(2, CapabilityTracker.levelAfterSession(null, true, 5))
         assertEquals(1, CapabilityTracker.levelAfterSession(null, false, null))
     }
 
@@ -269,5 +272,384 @@ class EngineTest {
         assertEquals(0.7, fractions[com.cadence.app.model.MuscleGroup.LEGS] ?: 0.0, 0.001)
         assertEquals(0.2, fractions[com.cadence.app.model.MuscleGroup.CORE] ?: 0.0, 0.001)
         assertEquals(0.1, fractions[com.cadence.app.model.MuscleGroup.ARMS_SHOULDERS] ?: 0.0, 0.001)
+    }
+
+    // --- RPE derivative model (web v57): the ONE engine ---
+
+    private fun sweetSpotRide(date: String, rpe: Int?, verdict: String? = null) =
+        RpeProgressionEngine.ChainRide(
+            performedDate = date, title = "Sweet spot 2×10", durationMin = 47,
+            rpe = rpe, objVerdict = verdict,
+            chainZone = RpeProgressionEngine.CycZone.SWEETSPOT, chainRung = 1,
+            chainSource = "power"
+        )
+
+    @Test fun `RPE table - two rides at 5 or under move up a rung`() {
+        val states = RpeProgressionEngine.cyclingChainState(
+            listOf(sweetSpotRide("2026-12-01", 5), sweetSpotRide("2026-12-03", 4)), formOk = true
+        )
+        val st = states[RpeProgressionEngine.CycZone.SWEETSPOT]!!
+        assertEquals(RpeProgressionEngine.CycDecision.UP, st.decision)
+        assertEquals(2, st.nextRung)
+        assertEquals(0.90, st.nextPct ?: 0.0, 0.001)
+    }
+
+    @Test fun `RPE table - RPE 2 once moves up immediately`() {
+        val states = RpeProgressionEngine.cyclingChainState(
+            listOf(sweetSpotRide("2026-12-01", 2)), formOk = true
+        )
+        assertEquals(RpeProgressionEngine.CycDecision.UP, states[RpeProgressionEngine.CycZone.SWEETSPOT]!!.decision)
+    }
+
+    @Test fun `RPE table - 7 falling to 4 moves up at default minus 2`() {
+        val states = RpeProgressionEngine.cyclingChainState(
+            listOf(sweetSpotRide("2026-12-01", 7), sweetSpotRide("2026-12-03", 4)), formOk = true
+        )
+        val st = states[RpeProgressionEngine.CycZone.SWEETSPOT]!!
+        assertEquals(RpeProgressionEngine.CycDecision.UP, st.decision)
+        assertEquals(0.88, st.nextPct ?: 0.0, 0.001)
+    }
+
+    @Test fun `RPE table - 7 to 5 holds the rung and bumps FTP plus 2`() {
+        val states = RpeProgressionEngine.cyclingChainState(
+            listOf(sweetSpotRide("2026-12-01", 7), sweetSpotRide("2026-12-03", 5)), formOk = true
+        )
+        val st = states[RpeProgressionEngine.CycZone.SWEETSPOT]!!
+        assertEquals(RpeProgressionEngine.CycDecision.BUMP, st.decision)
+        assertEquals(0.92, st.nextPct ?: 0.0, 0.001)
+    }
+
+    @Test fun `RPE table - 5 to 7 holds the rung and drops FTP 2`() {
+        val states = RpeProgressionEngine.cyclingChainState(
+            listOf(sweetSpotRide("2026-12-01", 5), sweetSpotRide("2026-12-03", 7)), formOk = true
+        )
+        val st = states[RpeProgressionEngine.CycZone.SWEETSPOT]!!
+        assertEquals(RpeProgressionEngine.CycDecision.HOLD, st.decision)
+        assertEquals(0.88, st.nextPct ?: 0.0, 0.001)
+    }
+
+    @Test fun `RPE table - 5 to 8 drops a rung at default plus 2`() {
+        val states = RpeProgressionEngine.cyclingChainState(
+            listOf(sweetSpotRide("2026-12-01", 5), sweetSpotRide("2026-12-03", 8)), formOk = true
+        )
+        val st = states[RpeProgressionEngine.CycZone.SWEETSPOT]!!
+        assertEquals(RpeProgressionEngine.CycDecision.DOWN, st.decision)
+        assertEquals(0, st.nextRung)
+        assertEquals(0.92, st.nextPct ?: 0.0, 0.001)
+    }
+
+    @Test fun `RPE table - RPE 9 once drops a rung immediately`() {
+        val states = RpeProgressionEngine.cyclingChainState(
+            listOf(sweetSpotRide("2026-12-01", 9)), formOk = true
+        )
+        assertEquals(RpeProgressionEngine.CycDecision.DOWN, states[RpeProgressionEngine.CycZone.SWEETSPOT]!!.decision)
+    }
+
+    @Test fun `RPE table - two 8s hold, three 8s move`() {
+        val two = RpeProgressionEngine.cyclingChainState(
+            listOf(sweetSpotRide("2026-12-01", 8), sweetSpotRide("2026-12-03", 8)), formOk = true
+        )
+        assertEquals(RpeProgressionEngine.CycDecision.HOLD, two[RpeProgressionEngine.CycZone.SWEETSPOT]!!.decision)
+        assertEquals(2, two[RpeProgressionEngine.CycZone.SWEETSPOT]!!.consecutiveEights)
+        val three = RpeProgressionEngine.cyclingChainState(
+            listOf(
+                sweetSpotRide("2026-12-01", 8), sweetSpotRide("2026-12-03", 8),
+                sweetSpotRide("2026-12-05", 8)
+            ), formOk = true
+        )
+        // 90% - 4 = 86% crosses the 88% floor -> bound rule converts to a rung down.
+        val st = three[RpeProgressionEngine.CycZone.SWEETSPOT]!!
+        assertEquals(RpeProgressionEngine.CycDecision.DOWN, st.decision)
+        assertEquals(0, st.nextRung)
+    }
+
+    @Test fun `RPE table - bouncing 6 and 7 holds`() {
+        val states = RpeProgressionEngine.cyclingChainState(
+            listOf(sweetSpotRide("2026-12-01", 6), sweetSpotRide("2026-12-03", 7)), formOk = true
+        )
+        assertEquals(RpeProgressionEngine.CycDecision.HOLD, states[RpeProgressionEngine.CycZone.SWEETSPOT]!!.decision)
+    }
+
+    @Test fun `RPE table - anti-yo-yo keeps the rung after a drop`() {
+        // Drop from rung 2 (RPE 9 at 3x8), then an easy ride at rung 1.
+        val drop = RpeProgressionEngine.ChainRide(
+            performedDate = "2026-12-01", title = "Sweet spot 3×8", durationMin = 50,
+            rpe = 9, objVerdict = null,
+            chainZone = RpeProgressionEngine.CycZone.SWEETSPOT, chainRung = 2, chainSource = "power"
+        )
+        val states = RpeProgressionEngine.cyclingChainState(
+            listOf(drop, sweetSpotRide("2026-12-03", 3)), formOk = true
+        )
+        val st = states[RpeProgressionEngine.CycZone.SWEETSPOT]!!
+        assertEquals(RpeProgressionEngine.CycDecision.BUMP, st.decision)
+        assertEquals(1, st.nextRung)
+    }
+
+    @Test fun `form gate blocks upward moves, never decreases`() {
+        val states = RpeProgressionEngine.cyclingChainState(
+            listOf(sweetSpotRide("2026-12-01", 7), sweetSpotRide("2026-12-03", 4)), formOk = false
+        )
+        val st = states[RpeProgressionEngine.CycZone.SWEETSPOT]!!
+        assertEquals(RpeProgressionEngine.CycDecision.HOLD, st.decision)
+        assertEquals(RpeProgressionEngine.HoldCode.FORM_GATE, st.holdCode)
+        val down = RpeProgressionEngine.cyclingChainState(
+            listOf(sweetSpotRide("2026-12-01", 9)), formOk = false
+        )
+        assertEquals(RpeProgressionEngine.CycDecision.DOWN, down[RpeProgressionEngine.CycZone.SWEETSPOT]!!.decision)
+    }
+
+    @Test fun `missing RPE - Dec 1 ride completed on target holds at its demonstrated level, never seed`() {
+        // The Dec 1 ride: Sweet spot 2x10, on target, no RPE, titled "Zwift ride".
+        val dec1 = RpeProgressionEngine.ChainRide(
+            performedDate = "2026-12-01", title = "Zwift ride", durationMin = 47,
+            rpe = null, objVerdict = "on-target",
+            chainZone = RpeProgressionEngine.CycZone.SWEETSPOT, chainRung = 1, chainSource = "power"
+        )
+        val states = RpeProgressionEngine.cyclingChainState(listOf(dec1), formOk = true)
+        val st = states[RpeProgressionEngine.CycZone.SWEETSPOT]!!
+        assertEquals(1, st.demonstratedRung)
+        assertEquals("Sweet spot 2×10", st.demonstratedLabel)
+        assertEquals(RpeProgressionEngine.CycDecision.HOLD, st.decision)
+        assertEquals(RpeProgressionEngine.HoldCode.MISSING_RPE, st.holdCode)
+        assertTrue(st.holdUnlock?.contains("log an RPE") == true)
+    }
+
+    @Test fun `missing RPE - bailed steps down`() {
+        val states = RpeProgressionEngine.cyclingChainState(
+            listOf(sweetSpotRide("2026-12-01", null, "bailed")), formOk = true
+        )
+        assertEquals(RpeProgressionEngine.CycDecision.DOWN, states[RpeProgressionEngine.CycZone.SWEETSPOT]!!.decision)
+    }
+
+    @Test fun `adaptation layer - two straight 8s ease, three rest`() {
+        val two = RpeProgressionEngine.cyclingChainState(
+            listOf(sweetSpotRide("2026-12-01", 8), sweetSpotRide("2026-12-03", 8)), formOk = true
+        )
+        val sig2 = RpeProgressionEngine.progressionSignalsFrom(
+            two, RpeProgressionEngine.LoadInput(null, -20.0, false, null, 1.3, false, false)
+        )
+        assertEquals(RpeProgressionEngine.ProgLevel.EASIER, sig2.level)
+        assertEquals("rpe", sig2.triggeredBy)
+        val three = RpeProgressionEngine.cyclingChainState(
+            listOf(
+                sweetSpotRide("2026-12-01", 8), sweetSpotRide("2026-12-03", 8),
+                sweetSpotRide("2026-12-05", 8)
+            ), formOk = true
+        )
+        val sig3 = RpeProgressionEngine.progressionSignalsFrom(
+            three, RpeProgressionEngine.LoadInput(null, -20.0, false, null, 1.3, false, false)
+        )
+        assertEquals(RpeProgressionEngine.ProgLevel.REST, sig3.level)
+    }
+
+    @Test fun `adaptation layer - both inputs agreeing is named`() {
+        val two = RpeProgressionEngine.cyclingChainState(
+            listOf(sweetSpotRide("2026-12-01", 8), sweetSpotRide("2026-12-03", 8)), formOk = true
+        )
+        val sig = RpeProgressionEngine.progressionSignalsFrom(
+            two, RpeProgressionEngine.LoadInput(-25.0, -20.0, false, null, 1.3, false, false)
+        )
+        assertTrue(sig.bothAgree)
+        assertEquals("both", sig.triggeredBy)
+    }
+
+    // --- Per-exercise progression (web v53) ---
+
+    @Test fun `cost divisor 82_7 calibrates the Dec 2 anchor`() {
+        assertEquals(82.7, ModelConstants.STRENGTH_COST_DIVISOR_DEFAULT, 0.001)
+        assertEquals(45.0, StrengthProgression.strengthLoadFromCost(3721.0, 82.7), 0.5)
+        assertEquals(45.0, FormCalculator.strengthLoadFromCost(3721.0), 0.5)
+    }
+
+    @Test fun `Dec 9 prescriptions - Goblet squat down 24 to 22, Bulgarian and KB deadlift up 14 to 16`() {
+        val rack = listOf(8.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0)
+        val goblet = StrengthProgression.LibExercise("Goblet squat", "kettlebell", 10, null, 3, "8–10", false, true)
+        val missed = StrengthProgression.ExerciseHistory(
+            date = "2026-12-02", sessionRpe = 7, topWeightKg = 24.0,
+            setsLogged = 3, setsCompleted = 2, bestReps = 10, bestSeconds = null
+        )
+        assertEquals(22.0, StrengthProgression.progressionCore(goblet, missed, rack, null, false).weightKg ?: 0.0, 0.001)
+        val bulgarian = StrengthProgression.LibExercise("Bulgarian split squat", "kettlebell", 10, null, 3, "8–10", true, true)
+        val topped = StrengthProgression.ExerciseHistory(
+            date = "2026-12-02", sessionRpe = 7, topWeightKg = 14.0,
+            setsLogged = 3, setsCompleted = 3, bestReps = 10, bestSeconds = null
+        )
+        assertEquals(16.0, StrengthProgression.progressionCore(bulgarian, topped, rack, null, false).weightKg ?: 0.0, 0.001)
+        val kbdl = StrengthProgression.LibExercise("Kettlebell deadlift", "kettlebell", 10, null, 3, "8–10", false, true)
+        assertEquals(16.0, StrengthProgression.progressionCore(kbdl, topped, rack, null, false).weightKg ?: 0.0, 0.001)
+    }
+
+    @Test fun `session sub-budgets split the weekly budget by planned-load share`() {
+        // 8 h/week, push 4 -> 484 load.
+        val budget = WeekPlanner.weeklyBudgetLoad(8.0, 4)
+        assertEquals(484.0, budget, 0.001)
+        val subs = StrengthProgression.subBudgets(budget, mapOf("Wed legs" to 45.0, "Fri upper" to 45.0))
+        assertEquals(242.0, subs["Wed legs"] ?: 0.0, 0.001)
+        assertEquals(242.0, subs["Fri upper"] ?: 0.0, 0.001)
+        assertTrue(StrengthProgression.weeklyBudgetLiveString(8.0, 4).contains("484"))
+    }
+
+    @Test fun `loadEstimated is true only when RPE is missing AND there is no cost`() {
+        assertTrue(FormCalculator.loadEstimated(null, null))
+        assertTrue(!FormCalculator.loadEstimated(3721.0, null))
+        assertTrue(!FormCalculator.loadEstimated(null, 7))
+        assertTrue(!FormCalculator.loadEstimated(3721.0, 7))
+    }
+
+    @Test fun `one volume function - cost and volume are the same computation`() {
+        val sets = listOf(
+            FormCalculator.VolumeSet(24.0, false, 10, null, false, true),
+            FormCalculator.VolumeSet(24.0, false, 10, null, false, true),
+            FormCalculator.VolumeSet(24.0, false, 10, null, false, true)
+        )
+        assertEquals(720.0, FormCalculator.volumeKgOf(sets, null) ?: 0.0, 0.001)
+        val perSide = listOf(FormCalculator.VolumeSet(16.0, false, 10, null, true, true))
+        assertEquals(320.0, FormCalculator.volumeKgOf(perSide, null) ?: 0.0, 0.001)
+        assertNull(FormCalculator.volumeKgOf(emptyList(), null))
+    }
+
+    @Test fun `small-dose eccentrics cap at 2x3 until the strict version is owned`() {
+        val neg = StrengthProgression.LibExercise("Negative pull-up", "bodyweight", 5, null, 3, "3–5", false, false)
+        val hist = StrengthProgression.ExerciseHistory(
+            date = "2026-12-02", sessionRpe = 6, topWeightKg = null,
+            setsLogged = 3, setsCompleted = 3, bestReps = 5, bestSeconds = null
+        )
+        val out = StrengthProgression.progressionFromHistory(neg, hist, emptyList(), null, false, doseOwned = false)
+        assertTrue(out.sets <= 2)
+        assertTrue((out.reps ?: 99) <= 3)
+    }
+
+    // --- Chain inference (web v58) ---
+
+    private fun sweetSpotPower(): List<Int> {
+        val power = mutableListOf<Int>()
+        repeat(300) { power.add(120) } // warmup
+        repeat(600) { power.add(210) } // 10 min at 90% of 233
+        repeat(300) { power.add(100) } // rest
+        repeat(600) { power.add(210) } // 10 min at 90%
+        repeat(300) { power.add(120) } // cooldown
+        return power
+    }
+
+    @Test fun `power inference reads Sweet spot 2x10 from the blocks, never the title`() {
+        val inf = ChainInference.inferChainFromPower(sweetSpotPower(), 233)
+        assertEquals("power", inf.source)
+        assertEquals(RpeProgressionEngine.CycZone.SWEETSPOT, inf.zone)
+        assertEquals(1, inf.rung)
+        assertEquals("on-target", inf.verdict)
+    }
+
+    @Test fun `power inference - spiky MTB power is unstructured`() {
+        val power = List(3600) { i -> if (i % 2 == 0) 0 else 420 }
+        val inf = ChainInference.inferChainFromPower(power, 233)
+        assertEquals("unstructured", inf.source)
+        assertNull(inf.zone)
+        assertEquals(-1, inf.rung)
+    }
+
+    @Test fun `power inference - short stream has no chain signal`() {
+        val inf = ChainInference.inferChainFromPower(List(300) { 200 }, 233)
+        assertEquals("unstructured", inf.source)
+    }
+
+    @Test fun `objective verdict from blocks - on target, turned down, bailed`() {
+        val ftp = 233
+        val onTarget = listOf(
+            ChainInference.PlannedBlock("Work 1", 210, 210),
+            ChainInference.PlannedBlock("Work 2", 210, 208)
+        )
+        assertEquals("on-target", ChainInference.objectiveVerdictFromBlocks(onTarget, ftp))
+        val turnedDown = listOf(
+            ChainInference.PlannedBlock("Work 1", 210, 210),
+            ChainInference.PlannedBlock("Work 2", 210, 210),
+            ChainInference.PlannedBlock("Work 3", 210, 170),
+            ChainInference.PlannedBlock("Work 4", 210, 165)
+        )
+        assertEquals("struggled", ChainInference.objectiveVerdictFromBlocks(turnedDown, ftp))
+        val bailed = listOf(
+            ChainInference.PlannedBlock("Work 1", 210, null),
+            ChainInference.PlannedBlock("Work 2", 210, null),
+            ChainInference.PlannedBlock("Work 3", 210, 200)
+        )
+        assertEquals("bailed", ChainInference.objectiveVerdictFromBlocks(bailed, ftp))
+    }
+
+    // --- Dedupe (P0) ---
+
+    @Test fun `dedupe - same date and distance within 0_02 km is the same ride`() {
+        val a = RideDedupe.RideIdentity("2026-12-01", 42.10, "09:00")
+        val b = RideDedupe.RideIdentity("2026-12-01", 42.11, "09:30")
+        assertTrue(RideDedupe.isSameRide(a, b))
+        val different = RideDedupe.RideIdentity("2026-12-01", 38.0, "09:00")
+        assertTrue(!RideDedupe.isSameRide(a, different))
+        val farApart = RideDedupe.RideIdentity("2026-12-01", 42.10, "15:00")
+        assertTrue(!RideDedupe.isSameRide(a, farApart))
+    }
+
+    // --- Forensic analysis (web v56) ---
+
+    @Test fun `HR drift splits halves at plus-minus 12 W of the reference`() {
+        val power = List(1200) { 200 }
+        val hr = List(600) { 150 } + List(600) { 155 }
+        val drift = FitSessionAnalysis.hrDrift(power, hr, 200)
+        assertEquals(150, drift.firstHr)
+        assertEquals(155, drift.secondHr)
+        assertEquals(5, drift.driftBpm)
+    }
+
+    @Test fun `decoupling qualifies only on steady rides`() {
+        val power = List(1200) { 200 }
+        val hr = List(600) { 150 } + List(600) { 155 }
+        val analysis = FitSessionAnalysis.analyse(power, hr, List(1200) { 90 }, 233, 20, 200, 40.0)
+        assertTrue(analysis.decoupling.qualifies)
+        assertEquals(1.33, analysis.decoupling.firstPwHr ?: 0.0, 0.01)
+        assertEquals(1.31, analysis.efficiencyFactor ?: 0.0, 0.02)
+        val short = FitSessionAnalysis.analyse(
+            List(300) { 200 }, List(300) { 150 }, List(300) { 90 }, 233, 5, 200, 10.0
+        )
+        assertTrue(!short.decoupling.qualifies)
+        assertTrue(short.decoupling.reason.contains("not steady enough", ignoreCase = true))
+    }
+
+    @Test fun `mean-max powers come from the stream, short durations are null`() {
+        val power = List(300) { 300 }
+        val mm = FitSessionAnalysis.meanMaxPowers(power)
+        assertEquals(300, mm.first { it.durationSec == 5 }.watts)
+        assertEquals(300, mm.first { it.durationSec == 60 }.watts)
+        assertNull(mm.first { it.durationSec == 600 }.watts)
+    }
+
+    // --- Coach decision voice (web v56) ---
+
+    @Test fun `recommendation text is always You can, never should or must`() {
+        listOf(null, 90, 60, 30, 10).forEach { score ->
+            val text = ReadinessCalculator.recommendationText(score, false)
+            assertTrue(text.startsWith("You can"))
+            assertTrue(!text.contains("should", ignoreCase = true))
+            assertTrue(!text.contains("must", ignoreCase = true))
+        }
+        assertEquals("You can go as planned.", ReadinessCalculator.recommendationText(80, false))
+        assertEquals("You can rest today and let form come back.", ReadinessCalculator.recommendationText(10, false))
+    }
+
+    @Test fun `intervals push external id is deterministic`() {
+        val id = com.cadence.app.services.IntervalsPushService.externalId(
+            java.time.LocalDate.of(2026, 12, 7), "ride", "Tue · Sweet spot 2×10"
+        )
+        assertEquals("ftv3-2026-12-07-ride-sweet-spot-2-10", id)
+    }
+
+    @Test fun `planned sweet spot ride builds structured zwo from its rung`() {
+        val zwo = com.cadence.app.services.IntervalsPushService.zwoForPlannedRide(
+            "Sweet spot 2×10", 47, 233
+        )
+        assertTrue(zwo != null)
+        assertTrue(zwo!!.contains("IntervalsT"))
+        assertTrue(zwo.contains("Repeat=\"2\""))
+        assertTrue(zwo.contains("OnDuration=\"600\""))
+        assertTrue(zwo.contains("OnPower=\"0.9\""))
+        // No tested FTP, no title match, or no structure: plain calendar entry, never invented.
+        assertNull(com.cadence.app.services.IntervalsPushService.zwoForPlannedRide("Sweet spot 2×10", 47, null))
+        assertNull(com.cadence.app.services.IntervalsPushService.zwoForPlannedRide("Zwift ride", 47, 233))
     }
 }

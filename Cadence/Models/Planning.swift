@@ -166,6 +166,20 @@ final class PlannedSession {
     var actualLoad: Double?
     /// Linked logged ride / strength session, once done.
     var loggedRecordId: UUID?
+    // MARK: Sub-budget (v53 — SessionSubBudget)
+    //
+    /// This session's share of the weekly load budget (484 at push 4,
+    /// 8 h/week), split by planned-load share. Nil until the week is
+    /// (re)planned.
+    var subBudget: Double?
+    /// Planned cost (kg) for a strength session, from its prescribed
+    /// rows (sets × reps × weight, per-side doubled). Nil for rides
+    /// and for unweighted rows.
+    var plannedCostKg: Double?
+    /// Planned load estimate for this session (long 115, quality 80,
+    /// easy 55, recovery/easy-spin 30; strength = cost ÷ 82.7 else
+    /// flat 40). Drives the sub-budget split.
+    var loadEstimate: Double?
 
     init(
         id: UUID = UUID(),
@@ -179,7 +193,10 @@ final class PlannedSession {
         status: PlannedSessionStatus = .planned,
         override: SessionOverride = .none,
         actualLoad: Double? = nil,
-        loggedRecordId: UUID? = nil
+        loggedRecordId: UUID? = nil,
+        subBudget: Double? = nil,
+        plannedCostKg: Double? = nil,
+        loadEstimate: Double? = nil
     ) {
         self.id = id
         self.date = date
@@ -193,6 +210,9 @@ final class PlannedSession {
         self.override = override
         self.actualLoad = actualLoad
         self.loggedRecordId = loggedRecordId
+        self.subBudget = subBudget
+        self.plannedCostKg = plannedCostKg
+        self.loadEstimate = loadEstimate
     }
 }
 

@@ -24,7 +24,7 @@ import SwiftUI
 
 // MARK: - Logged draft (view-local, until the store persists it)
 
-struct TrainLoggedSet: Identifiable {
+struct TrainLoggedSet: Identifiable, Equatable {
     let id = UUID()
     let setNumber: Int
     let targetRepsLower: Int
@@ -32,12 +32,18 @@ struct TrainLoggedSet: Identifiable {
     var actualReps: Int?
     var weightKg: Double?
     var isDone: Bool = false
+    /// True when the weight/reps are per side — volume and cost double
+    /// per-side sets. From the library entry for the exercise.
+    var perSide: Bool = false
+    /// True when the set is bodyweight (no added load): volume uses
+    /// the athlete's body weight.
+    var isBodyweight: Bool = false
     /// True when a Done set fell short of its target — flagged and repeated
     /// next time rather than progressed.
     var isIncomplete: Bool { isDone && (actualReps ?? 0) < targetRepsLower }
 }
 
-struct TrainLoggedExercise: Identifiable {
+struct TrainLoggedExercise: Identifiable, Equatable {
     let id = UUID()
     let exerciseName: String
     let muscleGroup: TrainMuscleGroup
@@ -113,6 +119,9 @@ struct StrengthLoggerView: View {
     @State private var readiness = TrainReadinessCheck()
     @State private var painNote = ""
     @State private var savedDraft: TrainLoggedStrengthDraft? = nil
+    /// True when Save was tapped with no RPE — the prompt explains
+    /// the hold before the user confirms saving without one.
+    @State private var showingRPEPrompt = false
 
     private let clock = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
@@ -174,18 +183,28 @@ struct StrengthLoggerView: View {
                     }
 
                     Button("Save session") {
-                        let draft = TrainLoggedStrengthDraft(
-                            title: builtSession.title + (isExpress ? " (Express)" : ""),
-                            kind: builtSession.kind, date: Date(), exercises: exercises,
-                            rpe: sessionRPE, readinessNote: readiness.summary, painNote: painNote,
-                            elapsedSec: elapsedSec)
-                        savedDraft = draft
-                        onSave(draft)
+                        // RPE prompt (P0): a session saved with no RPE
+                        // never moves a rung up — it holds. The prompt
+                        // says so plainly instead of silently saving null.
+                        if sessionRPE == nil {
+                            showingRPEPrompt = true
+                        } else {
+                            saveSession()
+                        }
                     }
                     .buttonStyle(.borderedProminent)
                     .frame(maxWidth: .infinity)
+                    .alert("Save without a session RPE?", isPresented: $showingRPEPrompt) {
+                        Button("Add RPE", role: .cancel) {}
+                        Button("Save anyway") { saveSession() }
+                    } message: {
+                        Text("Without an RPE this session holds its rung — it can never move up. It still counts for load and volume.")
+                    }
 
-                    Button("Discard", role: .destructive) { dismiss() }
+                    Button("Discard", role: .destructive) {
+                        StrengthLoggerDraftStore.clear()
+                        dismiss()
+                    }
                         .frame(maxWidth: .infinity)
                 }
                 .padding()
@@ -195,22 +214,55 @@ struct StrengthLoggerView: View {
             .navigationBarTitleDisplayMode(.inline)
             .onAppear {
                 if exercises.isEmpty {
-                    exercises = rows.map { row in
-                        TrainLoggedExercise(
-                            exerciseName: row.exercise.name,
-                            muscleGroup: row.exercise.muscleGroup,
-                            isTimed: row.exercise.isTimed,
-                            sets: (1...row.sets).map { number in
-                                TrainLoggedSet(
-                                    setNumber: number,
-                                    targetRepsLower: row.targetReps.lowerBound,
-                                    targetRepsUpper: row.targetReps.upperBound,
-                                    actualReps: row.targetReps.lowerBound,
-                                    weightKg: row.suggestedWeightKg)
-                            })
+                    // Crash-restore: a draft from an interrupted
+                    // session for this same workout comes back with
+                    // its sets, RPE and elapsed time — RPE included.
+                    if let snapshot = StrengthLoggerDraftStore.load(),
+                       snapshot.title == builtSession.title {
+                        exercises = snapshot.exercises.map { snap in
+                            TrainLoggedExercise(
+                                exerciseName: snap.name,
+                                muscleGroup: snap.muscleGroup,
+                                isTimed: snap.isTimed,
+                                sets: snap.sets.map { s in
+                                    TrainLoggedSet(
+                                        setNumber: s.number,
+                                        targetRepsLower: s.targetLower,
+                                        targetRepsUpper: s.targetUpper,
+                                        actualReps: s.actualReps,
+                                        weightKg: s.weightKg,
+                                        isDone: s.isDone,
+                                        perSide: s.perSide,
+                                        isBodyweight: s.isBodyweight)
+                                })
+                        }
+                        elapsedSec = snapshot.elapsedSec
+                        sessionRPE = snapshot.sessionRPE
+                        painNote = snapshot.painNote
+                    } else {
+                        exercises = rows.map { row in
+                            TrainLoggedExercise(
+                                exerciseName: row.exercise.name,
+                                muscleGroup: row.exercise.muscleGroup,
+                                isTimed: row.exercise.isTimed,
+                                sets: (1...row.sets).map { number in
+                                    TrainLoggedSet(
+                                        setNumber: number,
+                                        targetRepsLower: row.targetReps.lowerBound,
+                                        targetRepsUpper: row.targetReps.upperBound,
+                                        actualReps: row.targetReps.lowerBound,
+                                        weightKg: row.suggestedWeightKg,
+                                        perSide: libraryExercise(named: row.exercise.name)?.perSide ?? false,
+                                        isBodyweight: row.exercise.isBodyweight)
+                                })
+                        }
                     }
                 }
             }
+            .onChange(of: exercises) { _, _ in persistDraft() }
+            .onChange(of: sessionRPE) { _, _ in persistDraft() }
+            .onChange(of: elapsedSec) { _, _ in persistDraft() }
+            .onChange(of: painNote) { _, _ in persistDraft() }
             .onReceive(clock) { _ in
                 if clockRunning { elapsedSec += 1 }
                 if let remaining = restRemainingSec, remaining > 0 {
@@ -234,6 +286,93 @@ struct StrengthLoggerView: View {
     private func startRestTimer() {
         restRemainingSec = restDurationSec
     }
+
+    private func saveSession() {
+        let draft = TrainLoggedStrengthDraft(
+            title: builtSession.title + (isExpress ? " (Express)" : ""),
+            kind: builtSession.kind, date: Date(), exercises: exercises,
+            rpe: sessionRPE, readinessNote: readiness.summary, painNote: painNote,
+            elapsedSec: elapsedSec)
+        savedDraft = draft
+        StrengthLoggerDraftStore.clear()
+        onSave(draft)
+    }
+
+    /// Autosaves the in-progress draft (sets, RPE, elapsed, pain note)
+    /// so a crash or a dismissed logger restores it. Cleared on save
+    /// and on Discard.
+    private func persistDraft() {
+        guard !exercises.isEmpty, savedDraft == nil else { return }
+        StrengthLoggerDraftStore.save(StrengthLoggerDraftSnapshot(
+            title: builtSession.title,
+            elapsedSec: elapsedSec,
+            sessionRPE: sessionRPE,
+            painNote: painNote,
+            exercises: exercises.map { ex in
+                StrengthLoggerDraftSnapshot.ExerciseSnapshot(
+                    name: ex.exerciseName, muscleGroup: ex.muscleGroup,
+                    isTimed: ex.isTimed,
+                    sets: ex.sets.map { set in
+                        StrengthLoggerDraftSnapshot.SetSnapshot(
+                            number: set.setNumber,
+                            targetLower: set.targetRepsLower,
+                            targetUpper: set.targetRepsUpper,
+                            actualReps: set.actualReps,
+                            weightKg: set.weightKg,
+                            isDone: set.isDone,
+                            perSide: set.perSide,
+                            isBodyweight: set.isBodyweight)
+                    })
+            }))
+    }
+}
+
+/// Crash-restore draft for the strength logger (P0): the in-progress
+/// session — sets, RPE, elapsed time — in one UserDefaults key, so an
+/// interrupted session comes back whole. RPE survives the restore.
+public enum StrengthLoggerDraftStore {
+    private static let key = "cadence.strengthLoggerDraft"
+
+    public static func save(_ snapshot: StrengthLoggerDraftSnapshot) {
+        guard let data = try? JSONEncoder().encode(snapshot) else { return }
+        UserDefaults.standard.set(data, forKey: key)
+    }
+
+    public static func load() -> StrengthLoggerDraftSnapshot? {
+        guard let data = UserDefaults.standard.data(forKey: key),
+              let snapshot = try? JSONDecoder().decode(StrengthLoggerDraftSnapshot.self, from: data) else { return nil }
+        return snapshot
+    }
+
+    public static func clear() {
+        UserDefaults.standard.removeObject(forKey: key)
+    }
+}
+
+public struct StrengthLoggerDraftSnapshot: Codable, Sendable {
+    public struct SetSnapshot: Codable, Sendable {
+        public let number: Int
+        public let targetLower: Int
+        public let targetUpper: Int
+        public let actualReps: Int?
+        public let weightKg: Double?
+        public let isDone: Bool
+        public let perSide: Bool
+        public let isBodyweight: Bool
+    }
+
+    public struct ExerciseSnapshot: Codable, Sendable {
+        public let name: String
+        public let muscleGroup: TrainMuscleGroup
+        public let isTimed: Bool
+        public let sets: [SetSnapshot]
+    }
+
+    public let title: String
+    public let elapsedSec: Int
+    public let sessionRPE: Int?
+    public let painNote: String
+    public let exercises: [ExerciseSnapshot]
 }
 
 /// One exercise block in the logger.

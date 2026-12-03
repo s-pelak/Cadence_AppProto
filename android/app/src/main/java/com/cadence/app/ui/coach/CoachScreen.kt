@@ -83,12 +83,42 @@ fun CoachScreen(
                     OutlinedButton(onClick = { viewModel.undoDecision() }) { Text("Undo") }
                 }
             }
+            // Coach decision voice (web v56): "Here's what you can do" —
+            // one positive "You can…" statement, never should/must.
+            Text("Here's what you can do")
+            Text(state.recommendationText)
+            state.dialReadback?.let { Text(it) }
+            state.progressionSignals?.let { signals ->
+                Text("RPE signal: ${signals.rpeLevel.name.lowercase()} — ${signals.rpeDetail}")
+                Text("Load/fatigue: ${signals.loadLevel.name.lowercase()} — ${signals.loadDetail}")
+                if (signals.bothAgree) Text("Both inputs agree.")
+                if (signals.triggeredBy != "none") Text("Adaptation triggered by: ${signals.triggeredBy}")
+            }
+            if (state.rpeAsk) Text("Log an RPE on your next ride in that zone — only an RPE can move the rung up or bump the %FTP.")
             state.todayParagraph?.let { paragraph ->
                 Text(paragraph)
                 TextButton(onClick = { /* open training log */ }) {
                     Text("Full numbers in the training log")
                 }
             }
+        }
+
+        // Push to intervals (web v59): planned week only, never .fit files.
+        CadenceCard {
+            CadenceCardTitle("Push to intervals")
+            Text("Send this week's planned sessions to intervals.icu — rides carry their structured workout, strength goes as calendar entries. intervals syncs the rides on to Zwift and your Wahoo.")
+            state.pushLastMessage?.let { Text(it) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = {
+                    val monday = java.time.LocalDate.now().minusDays(java.time.LocalDate.now().dayOfWeek.value - 1L)
+                    viewModel.pushWeekToIntervals(monday)
+                }) { Text("Push this week to intervals") }
+                OutlinedButton(onClick = {
+                    val monday = java.time.LocalDate.now().minusDays(java.time.LocalDate.now().dayOfWeek.value - 1L)
+                    viewModel.refreshPushStatus(monday)
+                }) { Text("Check status") }
+            }
+            if (state.pushNeedsPush) Text("The plan changed since the last push — push again to update intervals.icu.")
         }
 
         // Swipeable week card: one card visible at a time.

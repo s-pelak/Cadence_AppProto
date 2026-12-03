@@ -105,7 +105,15 @@ data class Ride(
     /** True when the Zwift 2094 local_timestamp fix was applied on import. */
     val timestampFixed: Boolean = false,
     /** Path to the stored .fit file bytes, for re-analysis and for the manual Push-to-intervals upload. */
-    val fitFilePath: String? = null
+    val fitFilePath: String? = null,
+    /** Power-inference chain match (web v58): zone demonstrated by the .fit power stream, never the title. */
+    val chainZone: String? = null,
+    val chainRung: Int? = null,
+    /** "power" | "unstructured" | null (never analysed). */
+    val chainSource: String? = null,
+    val chainNote: String = "",
+    /** Objective verdict for the missing-RPE fallback: "on-target" | "struggled" | "bailed". */
+    val objVerdict: String? = null
 ) {
     /** True when this ride may show the "Sync to intervals" button: ONLY rides the user manually added via a .fit file, future files only. Never on imported / synced rides. Never auto-pushed. */
     val canPushToIntervals: Boolean get() = source == RideSource.FIT_FILE && fitFilePath != null
@@ -118,6 +126,13 @@ data class Ride(
         if (loadTSS != null) return loadTSS
         if (rpe != null) return FormCalculator.sessionRPELoad(rpe, durationSec / 60.0)
         return null
+    }
+
+    /** Cross-source identity for dedupe (P0): same date + distance within 0.02 km, starts within 75 min when both carry one. */
+    fun identity(): com.cadence.app.engine.RideDedupe.RideIdentity {
+        val date = startDate.toLocalDate().toString()
+        val hhmm = "%02d:%02d".format(startDate.hour, startDate.minute)
+        return com.cadence.app.engine.RideDedupe.RideIdentity(date, distanceKm, hhmm)
     }
 }
 
@@ -151,6 +166,35 @@ data class StrengthSession(
     /** Session-RPE load for the PMC / muscle budget. */
     fun loadForPMC(): Double? =
         rpe?.let { FormCalculator.sessionRPELoad(it, durationMin.toDouble()) }
+
+    /**
+     * Summed exercise cost of the logged sets (ONE volume function —
+     * see FormCalculator.volumeKgOf). A session saved with no completion
+     * ticks at all counts its sets as done (same fallback as the web).
+     */
+    fun sessionCostKg(bodyKg: Double?): Double? {
+        val sets = exercises.flatMap { ex ->
+            ex.sets.map { set ->
+                FormCalculator.VolumeSet(
+                    weightKg = set.weightKg, bodyweight = set.weightKg == null,
+                    reps = set.actualReps, seconds = null,
+                    perSide = false, completed = set.completed
+                )
+            }
+        }
+        if (sets.isEmpty()) return null
+        val anyTick = sets.any { it.completed }
+        val effective = if (anyTick) sets else sets.map { it.copy(completed = true) }
+        return FormCalculator.volumeKgOf(effective, bodyKg)
+    }
+
+    /** Cost-derived load for the PMC (cost ÷ 82.7), falling back to strengthTss when the session has no sets. */
+    fun loadForPMCWithCost(bodyKg: Double?, divisor: Double = com.cadence.app.engine.ModelConstants.STRENGTH_COST_DIVISOR_DEFAULT): Double =
+        FormCalculator.strengthSessionLoad(durationMin, rpe, sessionCostKg(bodyKg), divisor)
+
+    /** loadEstimated (P0): true ONLY when RPE is missing AND there is no cost. */
+    fun loadEstimated(bodyKg: Double?): Boolean =
+        FormCalculator.loadEstimated(sessionCostKg(bodyKg), rpe)
 }
 
 data class SessionExercise(

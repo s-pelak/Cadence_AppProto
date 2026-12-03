@@ -7,8 +7,9 @@ import Foundation
 // workouts and post-workout surveys; they move independently per sport
 // and per zone, and they DECAY after missed time.
 //
-// - Nail sessions (completed at target, RPE at or below target) → the
-//   level moves up; the next session in that zone gets harder.
+// - Nail sessions (completed at target, RPE derivative rule: ≤ 2
+//   once, or two ≤ 5 in the same rung) → the level moves up; the
+//   next session in that zone gets harder. No RPE → never up.
 // - Struggle (missed reps / targets, RPE 9–10) → the level moves down;
 //   the next session gets easier.
 // - Decay: a zone with no completed session for 14+ days loses a level
@@ -77,34 +78,49 @@ public enum CapabilityTracker {
         return levelFromRatio(Double(bestWatts) / (Double(ftpWatts) * zone.fractionOfFTP))
     }
 
-    /// Level after one completed session in the zone.
-    /// - completedAtTarget: the session hit its prescribed target.
-    /// - rpe: session RPE, when logged. Nil RPE means the level moves
-    ///   only on completion, never on feel.
+    /// Level after one completed session in the zone — the RPE
+    /// derivative rule (v57), the ONE engine. It reads the last two
+    /// RPEs IN THE SAME RUNG (most recent first), not one session in
+    /// isolation:
+    /// - No RPE logged → HOLD, never up. A completed on-target ride
+    ///   with no RPE is a demonstration, not ownership.
+    /// - RPE ≤ 2 once → up a rung (the work was trivially easy).
+    /// - Two RPEs ≤ 5 in a row → up a rung (owned).
+    /// - RPE ≥ 9 once → down a rung.
+    /// - Missed targets / reps, or a real bail → down a rung.
+    /// - Everything else → hold.
+    ///
+    /// SUPERSEDED (Dec 3): the old cycling owned rule — "completed
+    /// at target with RPE ≤ 7 moves up", and especially "no RPE moves
+    /// up" — is removed. RPE ≤ 7 is the STRENGTH rule only
+    /// (StrengthProgression.nextStep, per-set RIR, Helms/Zourdos),
+    /// where it still stands. Strength uses a two-session
+    /// repeatability gate before any rung graduation; cycling uses
+    /// the two-in-a-rung table above.
     public static func levelAfterSession(
         currentLevel: Int?,
         completedAtTarget: Bool,
-        rpe: Int?,
-        targetRPE: Int? = nil
+        lastTwoRpesInSameRung: [Int?]
     ) -> Int {
         // No history yet: a first completed session establishes level 1
-        // (or 2 when it was nailed outright). Nothing is assumed.
+        // (or 2 when it was nailed outright — RPE ≤ 2). Nothing is assumed.
         guard let current = currentLevel else {
-            return completedAtTarget ? 2 : 1
+            if completedAtTarget, let rpe = lastTwoRpesInSameRung.first, let rpe, rpe <= 2 { return 2 }
+            return 1
         }
         var level = current
         if completedAtTarget {
-            // Nailed it at or below the target RPE → move up.
-            if let rpe, let targetRPE, rpe <= targetRPE {
+            let rpes = lastTwoRpesInSameRung
+            let latest = rpes.first ?? nil
+            let previous = rpes.count > 1 ? rpes[1] : nil
+            if let latest, latest <= 2 {
                 level += 1
-            } else if rpe == nil {
+            } else if let latest, let previous, latest <= 5, previous <= 5 {
                 level += 1
+            } else if let latest, latest >= 9 {
+                level -= 1
             }
-            // Completed at target but harder than expected (RPE 9–10)
-            // is a struggle, not a nail — hold, don't progress.
-            if let rpe, rpe >= 9 {
-                level = current
-            }
+            // No RPE, or an RPE in 3–8 without a second ≤ 5: hold.
         } else {
             // Missed targets / reps → step down.
             level -= 1

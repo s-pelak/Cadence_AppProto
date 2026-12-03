@@ -25,6 +25,9 @@ struct TrainRideRowData: Identifiable {
     /// The underlying Ride, when this row comes from the store. Nil for a
     /// manual draft not yet persisted.
     let ride: Ride?
+    /// The underlying strength session, when this row is a strength
+    /// session. Nil for rides.
+    let session: StrengthSession?
     let kind: TrainHistoryKind
     /// Ride type (the CSV `Type` column on import), read from the model's
     /// `sport` field. Used for the type chips.
@@ -50,6 +53,7 @@ struct TrainRideRowData: Identifiable {
     init(ride: Ride) {
         self.id = ride.id
         self.ride = ride
+        self.session = nil
         self.kind = .ride
         self.typeLabel = ride.sport.rawValue.capitalized
         self.date = ride.startDate
@@ -78,6 +82,7 @@ struct TrainRideRowData: Identifiable {
     init(draft: TrainManualRideDraft) {
         self.id = draft.id
         self.ride = nil
+        self.session = nil
         self.kind = .ride
         self.typeLabel = "Ride"
         self.date = draft.startDate
@@ -98,6 +103,7 @@ struct TrainRideRowData: Identifiable {
     init(session: StrengthSession) {
         self.id = session.id
         self.ride = nil
+        self.session = session
         self.kind = .strength
         self.typeLabel = "Strength"
         self.date = session.date

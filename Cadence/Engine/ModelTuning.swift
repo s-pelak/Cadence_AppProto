@@ -32,6 +32,10 @@ public struct ModelTuning: Sendable, Codable, Equatable {
     public static let defaultCtlTauDays: Double = 42
     public static let defaultAtlTauDays: Double = 7
     public static let defaultAcwrTrigger: Double = 1.3
+    /// Strength cost divisor: cost (kg) ÷ divisor = session load.
+    /// Calibrated on the Dec 2 legs session (3721 kg ÷ 45 load =
+    /// 82.7). Single anchor — flagged in Learn, tunable here.
+    public static let defaultStrengthCostDivisor: Double = 82.7
     public static let defaultFormFloors: [Int: Double] = [1: -10, 2: -15, 3: -20, 4: -25, 5: -30]
     /// Weekly load-budget push multipliers, push 1–5.
     public static let pushMultipliers: [Double] = [0.8, 0.9, 1.0, 1.1, 1.2]
@@ -60,6 +64,7 @@ public struct ModelTuning: Sendable, Codable, Equatable {
     public var ctlTauDays: Double?
     public var atlTauDays: Double?
     public var acwrTrigger: Double?
+    public var strengthCostDivisor: Double?
     public var readinessWeights: [String: Double]?
     public var formFloors: [String: Double]?
 
@@ -70,6 +75,7 @@ public struct ModelTuning: Sendable, Codable, Equatable {
     public var effectiveCtlTauDays: Double { ctlTauDays ?? Self.defaultCtlTauDays }
     public var effectiveAtlTauDays: Double { atlTauDays ?? Self.defaultAtlTauDays }
     public var effectiveAcwrTrigger: Double { acwrTrigger ?? Self.defaultAcwrTrigger }
+    public var effectiveStrengthCostDivisor: Double { strengthCostDivisor ?? Self.defaultStrengthCostDivisor }
 
     public func effectiveReadinessWeight(_ key: String) -> Double {
         readinessWeights?[key] ?? Self.defaultReadinessWeights[key] ?? 0
@@ -91,6 +97,7 @@ public struct ModelTuning: Sendable, Codable, Equatable {
         if ctlTauDays != nil { keys.append("ctlTau") }
         if atlTauDays != nil { keys.append("atlTau") }
         if acwrTrigger != nil { keys.append("acwrTrigger") }
+        if strengthCostDivisor != nil { keys.append("strengthCostDivisor") }
         for key in (readinessWeights ?? [:]).keys.sorted() { keys.append("readinessWeights.\(key)") }
         for key in (formFloors ?? [:]).keys.sorted() { keys.append("formFloors.\(key)") }
         return keys
@@ -125,6 +132,7 @@ public struct ModelTuning: Sendable, Codable, Equatable {
         case "ctlTau": ctlTauDays = nil
         case "atlTau": atlTauDays = nil
         case "acwrTrigger": acwrTrigger = nil
+        case "strengthCostDivisor": strengthCostDivisor = nil
         default:
             if key.hasPrefix("readinessWeights.") {
                 readinessWeights?.removeValue(forKey: String(key.dropFirst("readinessWeights.".count)))

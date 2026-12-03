@@ -13,7 +13,7 @@ Cadence is a training, fueling, and coaching app for endurance athletes. It buil
 
 ## The model
 
-Deterministic coaching math: Banister impulse-response (fitness, fatigue, form), a readiness composite from sleep, heart rate variability, resting heart rate, and recent load, per-zone capability levels, muscle-group budgets, weekly planning, and phased periodisation toward the next A race. A language model only writes the prose and chats — it never makes a coaching decision. Glucose is never a readiness input, and the app never gives dosing advice.
+Deterministic coaching math: Banister impulse-response (fitness, fatigue, form), a readiness composite from sleep, heart rate variability, resting heart rate, and recent load, per-zone capability levels, muscle-group budgets, weekly planning, and phased periodisation toward the next A race. Progression runs on per-exercise records and variation ladders (prescribe only at or below the demonstrated level), driven by one RPE-derivative model across cycling and strength, with plan adaptation from both RPE and load/fatigue signals. Planned cycling workouts can be pushed to intervals.icu, which ports them to Zwift. A language model only writes the prose and chats — it never makes a coaching decision. Glucose is never a readiness input, and the app never gives dosing advice.
 
 ## Apps in this repo
 

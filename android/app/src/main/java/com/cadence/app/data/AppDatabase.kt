@@ -54,7 +54,15 @@ data class RideEntity(
     val source: String,
     val syncStatus: String,
     val timestampFixed: Boolean,
-    val fitFilePath: String?
+    val fitFilePath: String?,
+    /** Power-inference chain match (web v58, migration 0033): zone/rung demonstrated by the .fit power stream, never the title. */
+    val chainZone: String? = null,
+    val chainRung: Int? = null,
+    /** "power" | "unstructured" | null (never analysed). */
+    val chainSource: String? = null,
+    val chainNote: String = "",
+    /** Objective verdict for the missing-RPE fallback: "on-target" | "struggled" | "bailed" (web v58, migration 0031). */
+    val objVerdict: String? = null
 )
 
 @Entity(tableName = "strength_sessions")
@@ -169,6 +177,76 @@ data class SyncRunEntity(
     val errorsJson: String
 )
 
+/**
+ * Per-exercise progression record (web v53, migration 0029–0032).
+ * Derived from logged history ALONE — a coach override is never baked
+ * into the record. One row per exercise (unique index on exercise).
+ */
+@Entity(
+    tableName = "exercise_progression",
+    indices = [androidx.room.Index(value = ["exercise"], unique = true)]
+)
+data class ExerciseProgressionEntity(
+    @PrimaryKey val exercise: String,
+    val lastSessionId: String?,
+    val lastDate: String?,
+    val lastTopWeightKg: Double?,
+    val lastBestReps: Int?,
+    val lastBestSeconds: Int?,
+    val lastSetsLogged: Int = 0,
+    val lastSetsCompleted: Int = 0,
+    val lastSessionRpe: Int?,
+    val bestWeightKg: Double?,
+    val bestRepsAtBestWeight: Int?,
+    val targetLo: Int?,
+    val targetHi: Int?,
+    val targetLabel: String = "",
+    /** "below" | "at" | "above". */
+    val vsTarget: String?,
+    val nextWeightKg: Double?,
+    val nextReps: Int?,
+    val nextSets: Int?,
+    /** "up" | "down" | "hold" | "new". */
+    val direction: String = "new",
+    val note: String = "",
+    /** Next rung exercise after graduation (migration 0030). Null when the load/reps dial applies. */
+    val nextExercise: String? = null,
+    /** Whether the session before last topped the range at RPE <= 7 (repeatability gate, migration 0032). */
+    val prevOwned: Boolean?,
+    /** Prescription cost in kg (sets × reps × weight, per-side doubled). */
+    val costKg: Double?,
+    val updatedAtEpochMs: Long
+)
+
+/** Tracked intervals.icu push of one planned session (web v59, migration 0034). Upsert by external_id. */
+@Entity(
+    tableName = "intervals_pushed_events",
+    indices = [androidx.room.Index(value = ["externalId"], unique = true)]
+)
+data class IntervalsPushedEventEntity(
+    @PrimaryKey val id: String,
+    val mondayEpochDay: Long,
+    val plannedDateEpochDay: Long,
+    /** "ride" | "strength". */
+    val kind: String,
+    val title: String,
+    val externalId: String,
+    val intervalsEventId: String?,
+    val contentHash: String = "",
+    val status: String = "pushed",
+    val error: String = "",
+    val lastPushedAtEpochMs: Long?
+)
+
+/** Coach override (plan-time only): a live, unexpired override pins the planned weight; it never writes into the progression record. */
+@Entity(tableName = "coach_overrides")
+data class CoachOverrideEntity(
+    @PrimaryKey val exercise: String,
+    val weightKg: Double,
+    /** Epoch ms; null = no expiry. Expired overrides are re-validated away (P0). */
+    val expiresAtEpochMs: Long?
+)
+
 @Dao
 interface RideDao {
     @Query("SELECT * FROM rides ORDER BY startEpochMs DESC")
@@ -177,6 +255,8 @@ interface RideDao {
     suspend fun byExternalId(externalId: String): RideEntity?
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(ride: RideEntity)
+    @Query("DELETE FROM rides WHERE id = :id")
+    suspend fun deleteById(id: String)
     @Query("DELETE FROM rides")
     suspend fun deleteAll()
 }
@@ -289,14 +369,62 @@ interface SyncRunDao {
     suspend fun deleteAll()
 }
 
+@Dao
+interface ExerciseProgressionDao {
+    @Query("SELECT * FROM exercise_progression ORDER BY exercise ASC")
+    suspend fun all(): List<ExerciseProgressionEntity>
+    @Query("SELECT * FROM exercise_progression WHERE exercise = :exercise LIMIT 1")
+    suspend fun byExercise(exercise: String): ExerciseProgressionEntity?
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(record: ExerciseProgressionEntity)
+    @Query("DELETE FROM exercise_progression WHERE exercise = :exercise")
+    suspend fun delete(exercise: String)
+    @Query("DELETE FROM exercise_progression")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface IntervalsPushedEventDao {
+    @Query("SELECT * FROM intervals_pushed_events WHERE mondayEpochDay = :mondayEpochDay ORDER BY plannedDateEpochDay ASC")
+    suspend fun forWeek(mondayEpochDay: Long): List<IntervalsPushedEventEntity>
+    @Query("SELECT * FROM intervals_pushed_events WHERE externalId = :externalId LIMIT 1")
+    suspend fun byExternalId(externalId: String): IntervalsPushedEventEntity?
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(event: IntervalsPushedEventEntity)
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(events: List<IntervalsPushedEventEntity>)
+    @Query("DELETE FROM intervals_pushed_events WHERE id = :id")
+    suspend fun delete(id: String)
+    @Query("DELETE FROM intervals_pushed_events WHERE mondayEpochDay = :mondayEpochDay")
+    suspend fun deleteWeek(mondayEpochDay: Long)
+    @Query("DELETE FROM intervals_pushed_events")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface CoachOverrideDao {
+    @Query("SELECT * FROM coach_overrides")
+    suspend fun all(): List<CoachOverrideEntity>
+    @Query("SELECT * FROM coach_overrides WHERE exercise = :exercise LIMIT 1")
+    suspend fun byExercise(exercise: String): CoachOverrideEntity?
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(override: CoachOverrideEntity)
+    @Query("DELETE FROM coach_overrides WHERE exercise = :exercise")
+    suspend fun delete(exercise: String)
+    @Query("DELETE FROM coach_overrides")
+    suspend fun deleteAll()
+}
+
 @Database(
     entities = [
         RideEntity::class, StrengthSessionEntity::class, MealEntity::class,
         GlucoseReadingEntity::class, SleepLogEntity::class, WeighInEntity::class,
         RaceEventEntity::class, WeeklyPlanEntity::class, BadgeEntity::class,
-        AdaptationRecordEntity::class, SyncRunEntity::class
+        AdaptationRecordEntity::class, SyncRunEntity::class,
+        ExerciseProgressionEntity::class, IntervalsPushedEventEntity::class,
+        CoachOverrideEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -312,4 +440,53 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun badgeDao(): BadgeDao
     abstract fun adaptationDao(): AdaptationDao
     abstract fun syncRunDao(): SyncRunDao
+    abstract fun exerciseProgressionDao(): ExerciseProgressionDao
+    abstract fun intervalsPushedEventDao(): IntervalsPushedEventDao
+    abstract fun coachOverrideDao(): CoachOverrideDao
+
+    companion object {
+        /**
+         * Migration 1 → 2 (web migrations 0029–0034): exercise_progression
+         * record, intervals_pushed_events tracking, coach_overrides, and
+         * the ride chain-inference columns (chain_zone / chain_rung /
+         * chain_source / chain_note) plus obj_verdict.
+         */
+        val MIGRATION_1_2: androidx.room.migration.Migration =
+            object : androidx.room.migration.Migration(1, 2) {
+                override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `exercise_progression` (" +
+                            "`exercise` TEXT NOT NULL, `lastSessionId` TEXT, `lastDate` TEXT, " +
+                            "`lastTopWeightKg` REAL, `lastBestReps` INTEGER, `lastBestSeconds` INTEGER, " +
+                            "`lastSetsLogged` INTEGER NOT NULL DEFAULT 0, `lastSetsCompleted` INTEGER NOT NULL DEFAULT 0, " +
+                            "`lastSessionRpe` INTEGER, `bestWeightKg` REAL, `bestRepsAtBestWeight` INTEGER, " +
+                            "`targetLo` INTEGER, `targetHi` INTEGER, `targetLabel` TEXT NOT NULL DEFAULT '', " +
+                            "`vsTarget` TEXT, `nextWeightKg` REAL, `nextReps` INTEGER, `nextSets` INTEGER, " +
+                            "`direction` TEXT NOT NULL DEFAULT 'new', `note` TEXT NOT NULL DEFAULT '', " +
+                            "`nextExercise` TEXT, `prevOwned` INTEGER, `costKg` REAL, " +
+                            "`updatedAtEpochMs` INTEGER NOT NULL, PRIMARY KEY(`exercise`))"
+                    )
+                    db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_exercise_progression_exercise` ON `exercise_progression` (`exercise`)")
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `intervals_pushed_events` (" +
+                            "`id` TEXT NOT NULL, `mondayEpochDay` INTEGER NOT NULL, `plannedDateEpochDay` INTEGER NOT NULL, " +
+                            "`kind` TEXT NOT NULL, `title` TEXT NOT NULL, `externalId` TEXT NOT NULL, " +
+                            "`intervalsEventId` TEXT, `contentHash` TEXT NOT NULL DEFAULT '', " +
+                            "`status` TEXT NOT NULL DEFAULT 'pushed', `error` TEXT NOT NULL DEFAULT '', " +
+                            "`lastPushedAtEpochMs` INTEGER, PRIMARY KEY(`id`))"
+                    )
+                    db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_intervals_pushed_events_externalId` ON `intervals_pushed_events` (`externalId`)")
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `coach_overrides` (" +
+                            "`exercise` TEXT NOT NULL, `weightKg` REAL NOT NULL, " +
+                            "`expiresAtEpochMs` INTEGER, PRIMARY KEY(`exercise`))"
+                    )
+                    db.execSQL("ALTER TABLE `rides` ADD COLUMN `chainZone` TEXT")
+                    db.execSQL("ALTER TABLE `rides` ADD COLUMN `chainRung` INTEGER")
+                    db.execSQL("ALTER TABLE `rides` ADD COLUMN `chainSource` TEXT")
+                    db.execSQL("ALTER TABLE `rides` ADD COLUMN `chainNote` TEXT NOT NULL DEFAULT ''")
+                    db.execSQL("ALTER TABLE `rides` ADD COLUMN `objVerdict` TEXT")
+                }
+            }
+    }
 }

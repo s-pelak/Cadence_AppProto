@@ -179,7 +179,7 @@ public enum LearnContent {
             rule: "Readiness composite (sleep, HRV, resting HR, form, recent load) scored 1–100 with bands Poor / Low / Moderate / High / Prime.",
             verdict: .heuristic,
             source: "Cadence coaching model (app rule)",
-            detail: "The inputs are real, but the weighting is the app's own recipe. Stale inputs are down-weighted (sleep >3 days, HRV >2 days). Glucose is never an input."
+            detail: "The inputs are real, but the weighting is the app's own recipe. Stale inputs are flagged in Debug, never down-weighted — they count at full weight and the flag says how old they are. Glucose is never an input."
         ),
         ScienceCheckEntry(
             rule: "Aggressiveness 1–5 sets the rate of adaptation (form floor, step sizes, load caps). It never overrides physiology.",
@@ -216,6 +216,54 @@ public enum LearnContent {
             verdict: .practice,
             source: "Detraining / retraining practice",
             detail: "Fitness fades in weeks, not days. After months away the honest starting point is the entry level, with fast re-progression — not the old numbers."
+        ),
+        ScienceCheckEntry(
+            rule: "Weekly load budget: max(160, hours/week × 55) × push multiplier (push 1–5: 0.8 / 0.9 / 1.0 / 1.1 / 1.2). At 8 h and push 4: 8 × 55 → base 440 · × 1.1 = 484 load.",
+            verdict: .flagged,
+            source: "Cadence coaching model (app rule)",
+            detail: "The model's own calibration — 55 load per training hour and the push multipliers have no published source. Flagged, and the live string is shown in Debug."
+        ),
+        ScienceCheckEntry(
+            rule: "Stacking scores: hard ride yesterday scores 30 when today also plans hard, 65 when it doesn't; hard legs yesterday 35 / 70; two hard days banked 20.",
+            verdict: .flagged,
+            source: "Cadence coaching model (app rule)",
+            detail: "A guard against back-to-back hard days, not measured physiology. The scores are the app's own numbers, visible in Debug."
+        ),
+        ScienceCheckEntry(
+            rule: "Quality-factor table: the share of the week's cycling pool spent on quality work, push 1–5: 0.14 / 0.16 / 0.18 / 0.20 / 0.22.",
+            verdict: .flagged,
+            source: "Cadence coaching model (app rule)",
+            detail: "The model's own week-shape recipe. Flagged — no published source for the exact shares."
+        ),
+        ScienceCheckEntry(
+            rule: "Readiness band edges: 75+ Go, 50–74 Keep, 25–49 Ease, under 25 Rest.",
+            verdict: .heuristic,
+            source: "Cadence coaching model (app rule)",
+            detail: "Band edges are the app's own cut points, chosen so the daily call is stable day to day. The bands are a heuristic, not a clinical threshold."
+        ),
+        ScienceCheckEntry(
+            rule: "Capability levels L1–L5 from best mean-max power over a 42-day window, ratio bands ≥1.05 / ≥1.00 / ≥0.95 / ≥0.88.",
+            verdict: .practice,
+            source: "TrainerRoad-style progression levels, adapted",
+            detail: "Levels are the mid-term memory of the weekly re-plan, per zone. They decay after 14+ days without a session in the zone, and are never shown as a rank against other riders."
+        ),
+        ScienceCheckEntry(
+            rule: "Session sub-budgets and the cost divisor: a session's share of the weekly budget follows its planned-load share, and strength load = cost ÷ 82.7 (cost = sets × reps × weight, per-side doubled).",
+            verdict: .flagged,
+            source: "Cadence coaching model (app rule)",
+            detail: "Single-anchor calibration: the Dec 2 legs session cost 3,721 kg and its RPE×duration estimate was ~45 load, so 3721 ÷ 45 ≈ 82.7. One anchor only — flagged, and tunable in Debug → Model tuning."
+        ),
+        ScienceCheckEntry(
+            rule: "Reps vs target is the primary progression signal for strength (Helms / Zourdos RIR work); RPE is secondary. Topped at RPE ≤ 7 steps up, topped at RPE 8 holds the load and adds a rep, missed steps down.",
+            verdict: .established,
+            source: "Helms; Zourdos (repetitions in reserve)",
+            detail: "What you actually lifted decides first; how hard it felt decides second. A set you didn't finish is flagged and repeated, never progressed."
+        ),
+        ScienceCheckEntry(
+            rule: "Chain graduation: a variation is prescribed only at or below the demonstrated rung, and you graduate only when the rung is OWNED — topped at the top of the range with a low RPE, twice in a row for strength, or two RPEs ≤ 5 in the same rung for cycling.",
+            verdict: .practice,
+            source: "Cadence coaching model (app rule)",
+            detail: "An injury-prevention guardrail: the plan never prescribes a harder variation than you have shown you can do. A logged harder variation IS the demonstrated level."
         ),
         ScienceCheckEntry(
             rule: "How insulin dosing works (general education only): rapid-acting insulin starts in ~15 minutes, peaks in 1–2 hours and lasts 3–5 hours; long-acting insulin provides background cover. Dosing is the user's own decision, with their care team.",
@@ -433,7 +481,7 @@ public enum LearnContent {
                 "Restorative share is deep + REM as a share of the night. Consistency — similar bed and wake times — matters as much as total hours.",
                 "HRV (heart-rate variability) reflects how recovered your nervous system is. It moves day to day; trends matter more than any single morning.",
                 "Resting heart rate trends the same way: a slow drift up across a hard block is a fatigue signal, not a verdict on one morning.",
-                "Stale inputs are down-weighted: sleep more than 3 days old and HRV more than 2 days old count for less in readiness.",
+                "Stale inputs are flagged in Debug, never down-weighted: sleep more than 3 days old and HRV more than 2 days old count at full weight, with the flag saying how old they are.",
             ],
             group: "Sleep, HRV & recovery"
         ),
@@ -460,6 +508,44 @@ public enum LearnContent {
                 "Every adaptation carries a one-line numeric why, and an undo.",
             ],
             group: "Adaptation & racing"
+        ),
+        LearnArticle(
+            id: "progression-ladders",
+            title: "Progression ladders",
+            summary: "Why the plan only prescribes variations you have already shown you can do.",
+            body: [
+                "Every exercise and every cycling workout sits on a ladder of rungs — easier variations at the bottom, harder ones at the top. The plan prescribes only at or below the rung you have demonstrated.",
+                "You start a ladder at the rung your experience sets: new to it, you start at the bottom; experienced, in the middle; very experienced, near the top. Your own logged history always overrides the starting point.",
+                "You graduate a rung only when you OWN it: for strength, topping the rep range with a low RPE, twice in a row; for cycling, two RPEs of 5 or under in the same rung. One good day is a demonstration, not ownership.",
+                "A harder variation you actually logged IS your demonstrated level — the plan remembers it, even if it never prescribed it.",
+                "Negative pull-ups, negative dips and Nordic curl eccentrics are capped at 2 sets of 3 until the strict version is owned — small doses, by design.",
+            ],
+            group: "Strength & progression"
+        ),
+        LearnArticle(
+            id: "rpe-model",
+            title: "The RPE model: one engine, two signals",
+            summary: "How effort and fatigue together decide the next step.",
+            body: [
+                "The RPE model is the single engine for cycling and strength. It reads the last two RPEs in the same rung: very easy (2 or under) once moves you up; two easy ones (5 or under) move you up; 9 or 10 once moves you down.",
+                "A completed ride with no RPE logged never moves you up — it holds, and the app asks for the RPE. Missing effort is not evidence of easy effort.",
+                "The plan-adaptation layer reads TWO inputs side by side: the RPE signal (how the last sessions felt) and the load/fatigue signal (form vs floor, ACWR, readiness, stacking). Either one can ease the plan; when both agree, it says so.",
+                "Two straight 8s mean the next quality session gets easier. Three straight 8s, or an 8 at the bottom of a ladder, mean a rest day is suggested.",
+                "Up-moves are always form-gated: form at or above the floor and ACWR at or below 1.3. Down-moves are never blocked.",
+            ],
+            group: "Strength & progression"
+        ),
+        LearnArticle(
+            id: "chain-matching",
+            title: "Chain matching: reading a ride from its power",
+            summary: "How the app knows what workout a ride actually was.",
+            body: [
+                "A ride is matched to a workout ladder from its power structure — sustained blocks, time in zone, interval length and count — never from its title or its planned date.",
+                "The match is always the closest rung at or below the effort you demonstrated, never above it.",
+                "A ride with no sustained blocks — a free ride, a mountain-bike ride, spiky power, lots of coasting — is unstructured: it counts for load and fatigue, never as a miss for a planned workout it replaced.",
+                "Missed quality work stays owed: the next quality ride adapts to cover it, in the same week's slot or by a slight extension if form and budget allow — never by stacking two hard days.",
+            ],
+            group: "Strength & progression"
         ),
         LearnArticle(
             id: "race-priority",

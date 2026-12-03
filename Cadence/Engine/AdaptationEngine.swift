@@ -242,11 +242,20 @@ public enum AdaptationEngine {
     // MARK: Daily decision
 
     /// One change per day max is enforced by the caller (the daily pass
-    /// runs once). The decision order is fatigue → readiness → capability.
+    /// runs once). The decision order is fatigue → RPE/load signals →
+    /// readiness → capability. The RPE/load layer (ProgressionSignals,
+    /// v57) is the two-input plan-adaptation layer: the RPE signal
+    /// (two straight 8s → easier; three straight 8s, or an 8 at the
+    /// ladder bottom → rest) and the load/fatigue signal (form floor,
+    /// ACWR > 1.3, readiness Poor/Low, stacking) are shown side by
+    /// side; either fires, and "Both inputs agree" when both do. When
+    /// a caller has no RPE history it passes nil and the layer is
+    /// skipped — the fatigue check below still fires on its own.
     public static func dailyDecision(
         inputs: AdaptationInputs,
         aggressiveness: Int,
-        isBeginner: Bool
+        isBeginner: Bool,
+        progressionSignals: ProgressionSignals? = nil
     ) -> DailyDecision {
         let floor = formFloor(aggressiveness: aggressiveness)
 
@@ -255,6 +264,17 @@ public enum AdaptationEngine {
             return DailyDecision(
                 adaptation: .ease,
                 whyLine: "Eased — ACWR \(String(format: "%.1f", acwr)) above 1.3 sweet spot",
+                inputs: inputs
+            )
+        }
+
+        // 1b) RPE/load two-input adaptation layer (v57). Fires on
+        // either input; the summary names which one triggered it.
+        if let signals = progressionSignals, signals.level != .none {
+            let adaptation: DailyAdaptation = signals.level == .rest ? .rest : .ease
+            return DailyDecision(
+                adaptation: adaptation,
+                whyLine: signals.summary,
                 inputs: inputs
             )
         }

@@ -29,6 +29,7 @@ struct CadenceApp: App {
                      BadgeDefinition.self,
                      EquipmentItem.self,
                      ExerciseDefinition.self,
+                     ExerciseProgression.self,
                      FTPTest.self,
                      FuelingEntry.self,
                      GlucoseReading.self,

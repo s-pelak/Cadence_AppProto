@@ -227,9 +227,8 @@ struct AthleteSleepRecoveryView: View {
             }
         }
         for session in inputs.strengthSessions {
-            guard let rpe = session.rpe else { continue }
             let day = Calendar.current.startOfDay(for: session.date)
-            totals[day, default: 0] += Double(rpe) * 40.0
+            totals[day, default: 0] += session.sessionLoad
         }
         return totals.map { (date: $0.key, load: $0.value) }.sorted { $0.date < $1.date }
     }

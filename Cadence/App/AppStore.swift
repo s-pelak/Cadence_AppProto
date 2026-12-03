@@ -107,6 +107,10 @@ final class AppStore: ObservableObject {
     /// In-memory only: a session that ends (or the app restarts) is no
     /// longer live, and the watch keeps its honest empty state.
     @Published var activeStrengthSessionId: UUID? = nil
+    /// Last Easier/Harder/Clear readback, shown under the week's
+    /// controls ("You picked the easier version — that's on the plan
+    /// now."). Nil until a control is used.
+    @Published var lastReadback: String? = nil
 
     /// Log ids already applied from the watch (second line of defence
     /// behind the manager's receive-side dedupe — a set is never
@@ -363,6 +367,13 @@ final class AppStore: ObservableObject {
         case .harder: kind = .harden; override = .harder
         }
         recordAdaptation(kind: kind, whyLine: whyLine, inputs: inputs, override: override)
+        lastReadback = {
+            switch decision {
+            case .easier: return CadeReadbacks.easier
+            case .keep: return CadeReadbacks.cleared
+            case .harder: return CadeReadbacks.harder
+            }
+        }()
         try? modelContext.save()
     }
 
@@ -380,6 +391,13 @@ final class AppStore: ObservableObject {
         case .raise: kind = .harden; override = .harder
         }
         recordAdaptation(kind: kind, whyLine: whyLine, inputs: inputs, override: override)
+        lastReadback = {
+            switch decision {
+            case .lower: return CadeReadbacks.easier
+            case .keep: return CadeReadbacks.cleared
+            case .raise: return CadeReadbacks.harder
+            }
+        }()
         try? modelContext.save()
     }
 

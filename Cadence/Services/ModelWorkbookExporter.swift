@@ -112,6 +112,7 @@ public enum ModelWorkbookExporter {
         addConstant("ctlTau", "Banister CTL tau (days)", ModelTuning.defaultCtlTauDays, tuning.effectiveCtlTauDays, "Chronic load time constant")
         addConstant("atlTau", "Banister ATL tau (days)", ModelTuning.defaultAtlTauDays, tuning.effectiveAtlTauDays, "Acute load time constant")
         addConstant("acwrTrigger", "ACWR trigger", ModelTuning.defaultAcwrTrigger, tuning.effectiveAcwrTrigger, "Above this, the load factor is penalised")
+        addConstant("strengthCostDivisor", "Strength cost divisor", ModelTuning.defaultStrengthCostDivisor, tuning.effectiveStrengthCostDivisor, "Strength load = cost ÷ divisor; cost = sets × reps × weight, per-side doubled. Calibrated 3721 ÷ 45 ≈ 82.7 (single anchor, flagged)")
         for push in 1...5 {
             addConstant("floor.\(push)", "Form floor, push \(push)", ModelTuning.formFloor(push), tuning.effectiveFormFloor(push), "Lowest TSB the plan will push through")
         }

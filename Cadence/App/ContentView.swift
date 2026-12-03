@@ -414,7 +414,9 @@ struct ContentView: View {
                     setNumber: set.setNumber,
                     weightKg: set.weightKg,
                     reps: set.actualReps,
-                    isDone: set.isDone
+                    isDone: set.isDone,
+                    perSide: set.perSide,
+                    isBodyweight: set.isBodyweight
                 ))
             }
             session.exercises.append(exercise)

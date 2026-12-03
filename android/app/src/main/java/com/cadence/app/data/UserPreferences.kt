@@ -79,13 +79,17 @@ class UserPreferences(private val context: Context) {
         val TUNE_FORM_FLOOR_3 = doublePreferencesKey("tune_form_floor_3")
         val TUNE_FORM_FLOOR_4 = doublePreferencesKey("tune_form_floor_4")
         val TUNE_FORM_FLOOR_5 = doublePreferencesKey("tune_form_floor_5")
+        /** Strength cost divisor (web v53): session load = total cost ÷ divisor. Default 82.7 (3721 ÷ 45). */
+        val TUNE_STRENGTH_COST_DIVISOR = doublePreferencesKey("tune_strength_cost_divisor")
+        /** Auto-push the planned week to intervals.icu when the week changes (web v59). Default on, matching the web app; turn it off here to push manually only. */
+        val AUTO_PUSH_INTERVALS = booleanPreferencesKey("auto_push_intervals")
 
         val TUNING_KEYS = listOf(
             TUNE_CTL_TAU, TUNE_ATL_TAU, TUNE_ACWR_TRIGGER,
             TUNE_W_SLEEP, TUNE_W_SLEEP_HIST, TUNE_W_HRV, TUNE_W_RHR,
             TUNE_W_LOAD, TUNE_W_RECOVERY, TUNE_W_FEEL, TUNE_W_STACKING,
             TUNE_FORM_FLOOR_1, TUNE_FORM_FLOOR_2, TUNE_FORM_FLOOR_3,
-            TUNE_FORM_FLOOR_4, TUNE_FORM_FLOOR_5
+            TUNE_FORM_FLOOR_4, TUNE_FORM_FLOOR_5, TUNE_STRENGTH_COST_DIVISOR
         )
     }
 
@@ -173,5 +177,13 @@ class UserPreferences(private val context: Context) {
         return TUNING_KEYS.mapNotNull { key ->
             prefs[key]?.let { key to it }
         }.toMap()
+    }
+
+    /** Auto-push the planned week to intervals.icu on week change (web v59). Default on, matching the web app. */
+    suspend fun isAutoPushIntervalsEnabled(): Boolean =
+        context.dataStore.data.map { it[AUTO_PUSH_INTERVALS] ?: true }.first()
+
+    suspend fun setAutoPushIntervals(enabled: Boolean) {
+        context.dataStore.edit { it[AUTO_PUSH_INTERVALS] = enabled }
     }
 }

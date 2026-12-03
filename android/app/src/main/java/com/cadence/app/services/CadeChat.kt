@@ -63,6 +63,16 @@ class OnDeviceCadeStub : CadeLanguageModel {
     override suspend fun oneLineWhy(decision: String, whyLine: String): String {
         // The engine's why line already IS the one-line why; the stub
         // only frames it in Cade's voice, never invents numbers.
-        return "$decision — $whyLine"
+        // Coach decision voice (web v56): "Here's what you can do" —
+        // every decision branch a single positive "You can…" statement,
+        // never should/must, no can-vs-should anywhere.
+        return "Here's what you can do: $decision — $whyLine"
+    }
+
+    /** Frame any engine decision in Cade's "Here's what you can do" voice. */
+    fun decisionVoice(decisionText: String): String {
+        val trimmed = decisionText.trim()
+        if (trimmed.startsWith("You can", ignoreCase = true)) return trimmed
+        return "Here's what you can do: $trimmed"
     }
 }

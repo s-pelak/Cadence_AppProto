@@ -43,6 +43,25 @@ final class Ride {
     var syncStatus: RideSyncStatus
     /// True when the Zwift 2094 local_timestamp fix was applied on import.
     var timestampFixed: Bool
+    // MARK: Chain matching (v58 — power inference, never the title)
+    //
+    /// Zone this ride's power structure maps to (e.g. "sweet spot"),
+    /// inferred from the .fit power stream. Nil when unmapped.
+    var chainZone: String?
+    /// Rung within the zone (e.g. "2×10"), at or below the demonstrated
+    /// effort — never above it.
+    var chainRung: String?
+    /// Where the chain read came from: "power" (inferred from the .fit
+    /// stream) or "unstructured" (no chain signal).
+    var chainSource: String?
+    /// Why this zone/rung, or why the ride is unstructured.
+    var chainNote: String?
+    /// On-target / struggled / bailed verdict from the .fit block
+    /// structure (power vs target, intervals completed), when known.
+    var objVerdict: String?
+    /// Whether this ride's load is an estimate (no power and no RPE —
+    /// a ride with neither contributes no load, honestly).
+    var loadEstimated: Bool { loadTSS == nil && rpe == nil }
     /// The (possibly timestamp-fixed) .fit file bytes, for re-analysis
     /// and for the manual Push-to-intervals upload. External storage:
     /// .fit files are large and do not belong in the main store file.
@@ -77,6 +96,11 @@ final class Ride {
         source: RideSource = .manual,
         syncStatus: RideSyncStatus = .notSynced,
         timestampFixed: Bool = false,
+        chainZone: String? = nil,
+        chainRung: String? = nil,
+        chainSource: String? = nil,
+        chainNote: String? = nil,
+        objVerdict: String? = nil,
         fitData: Data? = nil,
         powerCurve: [PowerCurvePoint] = [],
         fueling: [FuelingEntry] = []
@@ -102,6 +126,11 @@ final class Ride {
         self.source = source
         self.syncStatus = syncStatus
         self.timestampFixed = timestampFixed
+        self.chainZone = chainZone
+        self.chainRung = chainRung
+        self.chainSource = chainSource
+        self.chainNote = chainNote
+        self.objVerdict = objVerdict
         self.fitData = fitData
         self.powerCurve = powerCurve
         self.fueling = fueling
@@ -112,6 +141,21 @@ final class Ride {
     /// only. Never on imported / synced rides. Never auto-pushed.
     var canPushToIntervals: Bool {
         source == .fitFile && fitData != nil
+    }
+
+    /// Chain read for the RPE engine, from the stored chain fields.
+    /// Nil when the ride was never mapped (no power inference run).
+    var chainSignal: ChainRideInput? {
+        guard let chainZone, let chainRung else { return nil }
+        let zone = CyclingZone(rawValue: chainZone.lowercased().replacingOccurrences(of: " ", with: ""))
+            ?? CyclingZone.allCases.first { $0.label.lowercased() == chainZone.lowercased() }
+        guard let zone else { return nil }
+        let rungIndex = (cyclingChains[zone] ?? []).firstIndex { $0.label == chainRung }
+        return ChainRideInput(
+            title: title, rpe: rpe, durationMin: durationSec / 60,
+            performedDate: startDate,
+            objVerdict: objVerdict.flatMap(ObjectiveVerdict.init(rawValue:)),
+            chainZone: zone, chainRung: rungIndex, chainSource: chainSource)
     }
 
     /// True when the ride has a stored .fit record stream to analyse.

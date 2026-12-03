@@ -156,12 +156,26 @@ fun SettingsScreen(
             }) { Text("Connect intervals.icu") }
             Text("Paywall: not available in this build.")
             Text("Wahoo: not connected in this build.")
+            Text("Push to intervals: the planned week pushes to intervals.icu automatically when the week changes (planned sessions only — never .fit files). Turn it off to push manually from the Coach tab only.")
+            var autoPush by remember { mutableStateOf(true) }
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                autoPush = app.preferences.isAutoPushIntervalsEnabled()
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Auto-push planned week: ${if (autoPush) "on" else "off"}")
+                OutlinedButton(onClick = {
+                    scope.launch {
+                        app.preferences.setAutoPushIntervals(!autoPush)
+                        autoPush = !autoPush
+                    }
+                }) { Text(if (autoPush) "Turn off" else "Turn on") }
+            }
             connectMessage?.let { Text(it) }
         }
 
         CadenceCard {
             CadenceCardTitle("Data")
-            Text("Sync is pull-only. The only push in the app is the user-tapped Sync to intervals button on a manually-added .fit ride.")
+            Text("Sync is pull-only, except the planned-week push to intervals.icu (auto-push on week change, toggle above; manual push from the Coach tab) and the user-tapped Sync to intervals button on a manually-added .fit ride. .fit files are never auto-pushed.")
             if (!confirmErase) {
                 OutlinedButton(onClick = { confirmErase = true }) { Text("Erase all data") }
             } else {

@@ -58,19 +58,45 @@ final class StrengthSession {
         self.exercises = exercises
     }
 
-    /// Session-RPE load (Foster): RPE × minutes. Used for the load
-    /// model — strength counts in the load model.
+    /// Session-RPE load (Foster): RPE × minutes. The FALLBACK load
+    /// only — used when the session has no cost (no completed sets
+    /// with a resolvable load). The cost-derived load below is the
+    /// primary path. Kept for the fallback and for sessions with no
+    /// sets at all.
     var sessionRPELoad: Double? {
         guard let rpe, let elapsedSec else { return nil }
         return FormCalculator.sessionRPELoad(rpe: rpe, minutes: Double(elapsedSec) / 60.0)
     }
 
-    /// Total tonnage (weight × reps) across completed sets.
+    /// Total tonnage (weight × reps) across completed sets — the
+    /// SINGLE volume function (StrengthVolume.volumeKgOf): only
+    /// completed sets with reps and a resolvable load (logged weight,
+    /// or body weight for bodyweight-flagged sets); per-side sets
+    /// doubled. Timed rows contribute no volume.
     var tonnageKg: Double {
-        exercises.flatMap(\.sets).reduce(0) { sum, set in
-            guard set.isDone, let weight = set.weightKg, let reps = set.reps else { return sum }
-            return sum + weight * Double(reps)
-        }
+        StrengthVolume.volumeKgOf(exercises: exercises)
+    }
+
+    /// Prescribed-vs-logged cost of this session (sets × reps ×
+    /// weight, per-side doubled), for the cost-derived load. For a
+    /// logged session the cost IS its volume; nil when no row carries
+    /// a cost.
+    var sessionCostKg: Double? {
+        tonnageKg > 0 ? tonnageKg : nil
+    }
+
+    /// Session load — cost-derived (cost ÷ 82.7) when a cost exists,
+    /// else the session-RPE estimate. The ONE strength load model.
+    var sessionLoad: Double {
+        StrengthVolume.strengthSessionLoad(
+            durationMin: elapsedSec.map { Double($0) / 60.0 }, rpe: rpe,
+            costKg: sessionCostKg, divisor: ModelTuning.load().effectiveStrengthCostDivisor)
+    }
+
+    /// True only when RPE is missing AND there is no cost. A session
+    /// with sets but no RPE still has a real cost-derived load.
+    var loadEstimated: Bool {
+        StrengthVolume.loadEstimated(costKg: sessionCostKg, rpe: rpe)
     }
 }
 
@@ -128,6 +154,12 @@ final class SetEntry {
     var durationSec: Int?
     var isDone: Bool
     var restDurationSec: Int?
+    /// True when the weight/reps are per side (e.g. Bulgarian split
+    /// squat, one-arm row). Volume and cost double per-side sets.
+    var perSide: Bool
+    /// True when this set is bodyweight (no added load): volume uses
+    /// the athlete's body weight (70.3 kg).
+    var isBodyweight: Bool
 
     init(
         id: UUID = UUID(),
@@ -137,7 +169,9 @@ final class SetEntry {
         reps: Int? = nil,
         durationSec: Int? = nil,
         isDone: Bool = false,
-        restDurationSec: Int? = nil
+        restDurationSec: Int? = nil,
+        perSide: Bool = false,
+        isBodyweight: Bool = false
     ) {
         self.id = id
         self.setNumber = setNumber
@@ -147,6 +181,8 @@ final class SetEntry {
         self.durationSec = durationSec
         self.isDone = isDone
         self.restDurationSec = restDurationSec
+        self.perSide = perSide
+        self.isBodyweight = isBodyweight
     }
 }
 

@@ -116,6 +116,82 @@ object LearnContent {
                 "model eases; below 0.8 with high readiness it may push. It needs " +
                 "28 days of history before it means anything — the app says so " +
                 "instead of computing it on thin data."
+        ),
+        LearnArticle(
+            "The science check",
+            "Every number in the model carries a verdict: Established (peer-reviewed " +
+                "and widely replicated, like the Banister PMC and the Gabbett ACWR sweet " +
+                "spot), Practice (standard coaching practice), Heuristic (the app's own " +
+                "stated rule of thumb), or Flagged (questionable — shown prominently in " +
+                "Debug so it is never silently trusted). Flagged right now: the weekly " +
+                "budget (55 load per hour, 160 floor, push multipliers), the stacking " +
+                "scores, the quality-factor table, and the session sub-budget / cost " +
+                "divisor (82.7, a single-anchor calibration from one real session). " +
+                "The readiness band edges are a heuristic; capability L1–L5 and chain " +
+                "graduation are practice; reps-vs-target progression is established " +
+                "(Helms / Zourdos RPE-RIR autoregulation)."
+        ),
+        LearnArticle(
+            "The RPE derivative model",
+            "Progression runs on one engine: the RPE sequence logged at the rung you " +
+                "are riding, read as level (latest RPE), slope (latest minus previous) " +
+                "and inflection (change in slope). RPE 2 or under once moves you up a " +
+                "rung; two rides at 5 or under does the same — progress happens at RPE 5, " +
+                "not when it feels easy. A 7 falling to a 5 holds the rung and adds 2% " +
+                "FTP; a 7 falling to 4 or under moves you up a rung. Bouncing between 6 " +
+                "and 7 holds. A 5 rising to a 7 holds the rung and drops 2% FTP; a 5 " +
+                "rising to 8 or more drops a rung. Two 8s hold; three straight 8s drop " +
+                "4% FTP, or drop a rung at the zone floor. RPE 9 or over drops a rung " +
+                "at once. The first easy ride after a drop (RPE 3 or under) keeps the " +
+                "rung and raises %FTP instead of bouncing straight back up. Every rung " +
+                "change resets %FTP to the new rung's default. A %FTP move past a band " +
+                "bound converts to a rung move instead. Upward moves need form at or " +
+                "above the push floor and ACWR at or under 1.3; decreases are never " +
+                "blocked. A ride completed on target with no RPE logged is a " +
+                "demonstration and a hold — completion proves capability, not ease — " +
+                "and only an RPE can move a rung up. Strength works the same shape: " +
+                "reps-vs-target first, RPE second, and a rung graduates only on the " +
+                "second straight owned session."
+        ),
+        LearnArticle(
+            "Progression ladders",
+            "Strength and cycling are both built as ladders. The app prescribes only " +
+                "at or below the level you have demonstrated in logged work — that is " +
+                "the injury guardrail. With no history in a chain, your experience " +
+                "seeds the entry rung (new at the bottom, experienced in the middle, " +
+                "elite one below the top), and the first logged sessions replace the " +
+                "seed with evidence. A logged harder variation IS your demonstrated " +
+                "level. Small-dose eccentrics — negative pull-ups, negative dips, " +
+                "Nordic curl eccentrics — stay capped at 2 sets of 3 reps until the " +
+                "strict version is owned (3 strict reps, 3 sets, all completed). " +
+                "Cycling chains are per zone: sweet spot starts at 2×8 at 90% FTP " +
+                "(band 88–94%), threshold at 2×6 at 100%, VO2max at short 30/30s " +
+                "at 118% (band 106–120%), tempo at 2×10 at 80%, endurance by duration."
+        ),
+        LearnArticle(
+            "How the app reads your rides",
+            "Chain matching reads what you actually rode from the power stream of " +
+                "your stored .fit file — sustained blocks of power in a zone's band — " +
+                "never the ride's title and never what was planned that day. A ride " +
+                "with no clear structure (a mountain-bike ride, a free ride: spiky " +
+                "power, lots of coasting, no sustained blocks) is unstructured: it " +
+                "counts for load and fatigue only, feeds no chain, and never counts " +
+                "as a miss for a planned workout it replaced — the quality work it " +
+                "replaced stays owed and moves to the next quality slot. A ride's " +
+                "power, heart rate and cadence come only from its stored .fit file, " +
+                "never from Health Connect or intervals.icu aggregates."
+        ),
+        LearnArticle(
+            "Session sub-budgets and the cost divisor",
+            "Each strength session gets a sub-budget: the weekly budget split by " +
+                "the session's share of the week's planned load. A session's load " +
+                "comes from its exercises: cost = sets × reps × weight (doubled " +
+                "when the work is per side), and load = cost ÷ 82.7. The 82.7 is a " +
+                "single-anchor calibration — one real legs session cost 3,721 kg " +
+                "and its RPE×duration estimate was 45 load, so 3721 ÷ 45 ≈ 82.7. " +
+                "It is tunable in Debug → Model tuning and flagged in the science " +
+                "check, because one anchor is not a validated constant. Sessions " +
+                "with no logged sets keep the RPE×duration estimate."
         )
     )
 

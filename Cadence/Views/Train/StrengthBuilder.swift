@@ -76,6 +76,9 @@ struct TrainBuiltExercise: Identifiable {
     let isTopOfRack: Bool
     /// Progression direction + reason shown on the row, e.g. "↑ one rack step — all sets topped at RPE 7".
     let progressionNote: String?
+    /// Planned cost of this row (sets × reps × weight, per-side
+    /// doubled), for the session sub-budget. Nil for unweighted rows.
+    let costKg: Double?
 }
 
 /// One built session, with its one-line why.
@@ -158,6 +161,13 @@ enum StrengthBuilder {
     ///   - phaseWeek: 1-2 = learning (2 sets, 8-10, 2-3 RIR); 3-6 = 3 sets,
     ///     8-10; 7+ = main lifts 3-4 sets of 6-8, still 1-2 RIR.
     ///   - targetMinutes: ~40 normally; Express uses ~20.
+    ///   - history: logged history per exercise name, for the ladder
+    ///     gate — a pick is allowed only at/below the demonstrated
+    ///     rung (ladderAllows). Empty history means the seed rung
+    ///     applies (experience tier, via experienceSeeds).
+    ///   - experienceSeeds: per-chain seed rung when there is no
+    ///     history (new = bottom, experienced = middle, elite = one
+    ///     below top). Nil = bottom rung.
     static func build(
         kind: TrainSessionKind,
         library: [TrainExercise] = ExerciseLibrary.all,
@@ -169,10 +179,21 @@ enum StrengthBuilder {
         isRecoveryWeek: Bool,
         lastOutcomes: [String: TrainLastExerciseOutcome] = [:],
         straightHardSessions: Int = 0,
-        phaseWeek: Int = 1
+        phaseWeek: Int = 1,
+        history: [String: ExerciseHistory] = [:],
+        experienceSeeds: [String: Int]? = nil
     ) -> TrainBuiltSession {
         let pool = library.filter { $0.sessionKind == kind }
             .filter { $0.isBodyweight || ownedEquipmentTags.contains($0.equipment) }
+            // Ladder gate (v55): prescribe only at/below the
+            // demonstrated rung. History overrides the seed; with no
+            // history the seed rung applies. Entries with no chain
+            // (the curated 50) pass through — the gate only knows
+            // the web library's chains.
+            .filter { exercise in
+                guard let lib = libraryExercise(named: exercise.name) else { return true }
+                return ladderAllows(exercise: lib, history: history, seeds: experienceSeeds)
+            }
 
         // Order: gaps first (groups not trained last week), then ranked goals,
         // then everything else. Stable within a group by library order.
@@ -227,11 +248,23 @@ enum StrengthBuilder {
             if case .holdLoadRepsUp = decision {
                 finalReps = (reps.lowerBound + 1)...(reps.upperBound + 1)
             }
+            // Planned cost for the session sub-budget: sets × reps ×
+            // weight, per-side doubled. Unweighted rows have no cost.
+            let lib = libraryExercise(named: exercise.name)
+            let rowCost = StrengthVolume.prescriptionCostKg(
+                sets: finalSets,
+                reps: exercise.isTimed ? nil : finalReps.upperBound,
+                seconds: exercise.isTimed ? (lib?.seconds ?? 30) : nil,
+                perSide: lib?.perSide ?? false,
+                weightKg: suggested,
+                isBand: exercise.equipment.lowercased() == "band",
+                bandWeightKg: nil)
             return TrainBuiltExercise(
                 exercise: exercise, sets: finalSets, targetReps: finalReps,
                 suggestedWeightKg: suggested,
                 isTopOfRack: suggested.map { TrainRackSnapper.isTopOfRack($0, owned: ownedWeightsKg) } ?? false,
-                progressionNote: note)
+                progressionNote: note,
+                costKg: rowCost)
         }
 
         let rows = picked.map { buildRow($0, sets: baseSets, reps: repRange) }

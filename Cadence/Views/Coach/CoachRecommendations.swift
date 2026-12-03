@@ -82,23 +82,23 @@ func coachBuildRecommendations(
     let strengthTake: String
     let strengthDetail: String
     if let score = readiness?.score, score < 50 {
-        strengthTake = "Ease the weights"
+        strengthTake = "You can ease the weights"
         strengthDetail = "Readiness Low (\(score)) — one rack step down."
     } else {
-        strengthTake = "As planned"
+        strengthTake = "You can lift as planned"
         strengthDetail = "Weights snap to what you own."
     }
 
     let cyclingTake: String
     let cyclingDetail: String
     if let tsb = formTSB, tsb <= -30 {
-        cyclingTake = "Ease the ride"
+        cyclingTake = "You can swap the hard work for easy today"
         cyclingDetail = "Form \(Int(tsb)) TSS — quality becomes easy endurance."
     } else if let tsb = formTSB, tsb >= 30 {
-        cyclingTake = "Fresh — quality day"
+        cyclingTake = "You can go as planned — today is a good day to add stress"
         cyclingDetail = "Form \(Int(tsb)) TSS — a good day for the hard session."
     } else {
-        cyclingTake = "Ride as planned"
+        cyclingTake = "You can ride as planned"
         cyclingDetail = "No change from the plan today."
     }
 

@@ -48,7 +48,7 @@ fun AthleteScreen(app: CadenceApplication) {
         verticalArrangement = Arrangement.spacedBy(CadenceLayout.CardSpacing)
     ) {
         androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Cycling", "Strength", "Power Skills", "Awards", "Sleep").forEach { tab ->
+            listOf("Cycling", "Strength", "Power Skills", "Awards", "Sleep", "Activity history").forEach { tab ->
                 TextButton(onClick = { subTab = tab }) { Text(tab) }
             }
         }
@@ -81,6 +81,18 @@ fun AthleteScreen(app: CadenceApplication) {
                     } else {
                         Text("${strengthSessions.size} sessions logged")
                         Text("Progression is RPE-based: finish at the top of the range at RPE 7 or less and the weight steps up one rack increment.")
+                    }
+                }
+                CadenceCard {
+                    CadenceCardTitle("Per-exercise progression")
+                    Text("Each record is derived from logged history alone — a coach override never writes into it.")
+                    if (strengthSessions.isEmpty()) {
+                        EmptyState("No records yet — log a strength session and the record builds itself.")
+                    } else {
+                        val seen = strengthSessions.flatMap { it.exercises.map { ex -> ex.exerciseName } }.distinct()
+                        seen.forEach { name ->
+                            Text("• $name — see the Train tab logger for this exercise's direction, next weight and cost.")
+                        }
                     }
                 }
             }
@@ -119,6 +131,36 @@ fun AthleteScreen(app: CadenceApplication) {
                         HeroNumber(value = "%.1f".format(avg), unit = "h avg sleep")
                         sleepLogs.take(7).forEach { log ->
                             Text("${log.morningDate}: ${"%.1f".format(log.hours)} h")
+                        }
+                    }
+                }
+            }
+            "Activity history" -> {
+                CadenceCard {
+                    CadenceCardTitle("Activity history")
+                    if (rides.isEmpty() && strengthSessions.isEmpty()) {
+                        EmptyState("Nothing logged yet.")
+                    } else {
+                        rides.take(20).forEach { ride ->
+                            Text("${ride.title} — ${ride.startDate.toLocalDate()} · ${ride.durationSec / 60} min · ${ride.distanceKm?.let { "%.1f km".format(it) } ?: "—"}")
+                            Text("Load ${ride.loadTSS?.toInt() ?: ride.loadForPMC()?.toInt() ?: "—"}${ride.rpe?.let { " · RPE $it" } ?: " · no RPE"}")
+                            ride.chainSource?.let { src ->
+                                Text("Chain: $src${ride.chainZone?.let { " · $it" } ?: ""}${ride.chainRung?.let { " rung $it" } ?: ""}")
+                                if (ride.chainNote.isNotEmpty()) Text(ride.chainNote)
+                            }
+                            // Forensic detail comes from the stored .fit
+                            // record stream — open it from the Train tab's
+                            // Cycling history, which re-parses the file and
+                            // shows mean-max powers, Pw:HR decoupling,
+                            // efficiency factor, work and TSS.
+                            Text("Forensic detail (mean-max, decoupling, efficiency factor, work, TSS) is on the Train tab — Cycling history — for rides with a stored .fit file.")
+                        }
+                        strengthSessions.take(10).forEach { session ->
+                            Text("${session.kind.rawValue} — ${session.date.toLocalDate()} · ${session.durationMin} min")
+                            session.exercises.forEach { ex ->
+                                Text("${ex.exerciseName}: ${ex.sets.joinToString(", ") { set -> "${set.actualReps ?: "—"} reps${set.weightKg?.let { " @ $it kg" } ?: ""}${if (!set.completed) " (incomplete)" else ""}" }}")
+                            }
+                            Text("Volume: ${session.sessionCostKg(null)?.let { "$it kg" } ?: "—"} · RPE ${session.rpe ?: "not logged"}")
                         }
                     }
                 }

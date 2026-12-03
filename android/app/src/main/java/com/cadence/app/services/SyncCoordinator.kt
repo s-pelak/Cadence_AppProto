@@ -146,7 +146,11 @@ class NightlySync(
     private val repository: CadenceRepository,
     private val intervals: IntervalsClient,
     private val dexcom: DexcomShareClient,
-    private val healthConnect: HealthConnectManager
+    private val healthConnect: HealthConnectManager,
+    private val pushService: IntervalsPushService? = null,
+    private val autoPushEnabled: suspend () -> Boolean = { true },
+    /** Tested FTP for the auto-push .zwo builder; null means rides push as plain calendar entries. */
+    private val ftpWatts: suspend () -> Int? = { null }
 ) {
     data class SyncRunResult(
         val ranAt: LocalDateTime,
@@ -201,12 +205,47 @@ class NightlySync(
             }
         }
 
+        // Auto-push the planned week to intervals.icu on week change
+        // (web v59): only when the live plan differs from the last push,
+        // only planned sessions — never .fit files. The toggle lives in
+        // Settings → Connected Apps. Runs BEFORE recordSyncRun so a push
+        // failure lands in the persisted sync run, not just the return.
+        if (pushService != null && autoPushEnabled()) {
+            try {
+                val today = now.toLocalDate()
+                val monday = today.minusDays(today.dayOfWeek.value - 1L)
+                val plan = repository.weeklyPlans.value.firstOrNull { it.weekStartDate == monday }
+                if (plan != null) {
+                    val ftp = ftpWatts()
+                    val items = plan.plannedSessions.map { session ->
+                        val isRide = session.sport == com.cadence.app.model.Sport.CYCLING
+                        IntervalsPushService.PushItemInput(
+                            date = session.date,
+                            kind = if (isRide) "ride" else "strength",
+                            title = session.title,
+                            zwoText = if (isRide) IntervalsPushService.zwoForPlannedRide(
+                                session.title, session.plannedDurationMin, ftp
+                            ) else null
+                        )
+                    }
+                    val existing = repository.pushedEventsForWeek(monday)
+                    if (pushService.needsPush(items, existing)) {
+                        val (_, rows) = pushService.pushWeek(monday, items, existing)
+                        if (rows.isNotEmpty()) repository.savePushedEvents(rows)
+                    }
+                }
+            } catch (e: Exception) {
+                errors.add("intervals push: ${e.message}")
+            }
+        }
+
         repository.recordSyncRun(
             ranAt = now,
             newRides = newRides,
             glucoseReadings = glucoseReadings,
             errors = errors
         )
+
         return SyncRunResult(
             ranAt = now,
             newRides = newRides,

@@ -394,7 +394,7 @@ struct ContentView: View {
             elapsedSec: draft.elapsedSec
         )
         for (index, logged) in draft.exercises.enumerated() {
-            let trainExercise = TrainExerciseLibrary.all.first {
+            let trainExercise = ExerciseLibrary.all.first {
                 $0.name.lowercased() == logged.exerciseName.lowercased()
             } ?? TrainExercise(
                 logged.exerciseName, logged.muscleGroup, "Bodyweight",

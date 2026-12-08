@@ -129,7 +129,7 @@ enum CadenceLogoImages {
                 let x = CGFloat(index) * (slotWidth + spacing) + slotWidth / 2
                 let yTop = size.height - barHeight - 1
                 let yBottom = size.height - 1
-                ctx.setStrokeColor(UIColor(Color.cadenceLogoGradient[index]))
+                ctx.setStrokeColor(UIColor(Color.cadenceLogoGradient[index]).cgColor)
                 ctx.setLineWidth(lineWidth)
                 ctx.setLineCap(.round)
                 ctx.move(to: CGPoint(x: x, y: yBottom))

@@ -48,7 +48,7 @@ func coachDailyLoads(
 }
 
 /// Convenience wrapper: engine PMC over the last 60 days.
-func coachBuildPMCSeries(rides: [Ride], strengthSessions: [StrengthSession]) -> [DailyForm] {
+func coachBuildPMCSeries(rides: [Ride], strengthSessions: [StrengthSession]) -> [FormCalculator.DailyForm] {
     FormCalculator.performanceManager(
         dailyLoads: coachDailyLoads(rides: rides, strengthSessions: strengthSessions)
     )
@@ -59,7 +59,7 @@ func coachBuildPMCSeries(rides: [Ride], strengthSessions: [StrengthSession]) -> 
 struct CoachFormChart: View {
     /// Engine DailyForm rows (date, ctl, atl, tsb, dailyLoad). TSB uses
     /// yesterday's CTL/ATL — that is the engine's definition.
-    let points: [DailyForm]
+    let points: [FormCalculator.DailyForm]
 
     var body: some View {
         CadenceCard {

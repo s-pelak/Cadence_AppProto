@@ -168,7 +168,9 @@ func coachBuildWeekPanels(
     var thisLines: [String] = []
     if let plan = weeklyPlan {
         thisLines.append("Week of \(plan.weekStartDate.formatted(date: .abbreviated, time: .omitted)).")
-        thisLines.append("Time available: \(Int(plan.timeAvailableHours)) hours.")
+        if let hours = plan.timeAvailableHours {
+            thisLines.append("Time available: \(Int(hours)) hours.")
+        }
         if let cycling = plan.cyclingDecision {
             thisLines.append("Cycling: \(cycling).")
         }

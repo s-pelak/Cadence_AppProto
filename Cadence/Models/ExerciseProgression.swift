@@ -28,7 +28,7 @@ import SwiftData
 // next weight when the plan is built.
 
 @Model
-final class ExerciseProgression {
+public final class ExerciseProgression {
     var id: UUID
     var exercise: String
     var lastSessionId: UUID?

@@ -15,7 +15,7 @@ import SwiftData
 // their load from session-RPE instead (see FormCalculator).
 
 @Model
-final class Ride {
+public final class Ride {
     var id: UUID
     /// intervals.icu activity ID, when imported from there. Dedupe key.
     var externalActivityId: String?

@@ -15,7 +15,7 @@ import SwiftData
 // Coach. Pain flags are labelled "Pain & discomfort".
 
 @Model
-final class StrengthSession {
+public final class StrengthSession {
     var id: UUID
     var date: Date
     var title: String
@@ -103,7 +103,7 @@ final class StrengthSession {
 // MARK: - SessionExercise and SetEntry
 
 @Model
-final class SessionExercise {
+public final class SessionExercise {
     var id: UUID
     /// Foreign key to ExerciseDefinition; nil for a one-off custom move.
     var exerciseDefinitionId: UUID?
@@ -194,7 +194,7 @@ final class SetEntry {
 // ONLY exercises using equipment on their list may be prescribed.
 
 @Model
-final class ExerciseDefinition {
+public final class ExerciseDefinition {
     var id: UUID
     var name: String
     var muscleGroup: MuscleGroup

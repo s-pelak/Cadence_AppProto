@@ -20,7 +20,7 @@ import SwiftData
 //   the training plan.
 
 @Model
-final class RaceEvent {
+public final class RaceEvent {
     var id: UUID
     var name: String
     var date: Date

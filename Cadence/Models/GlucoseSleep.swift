@@ -107,7 +107,7 @@ public enum GlucoseStats {
 // app never writes sleep to HealthKit.
 
 @Model
-final class SleepLog {
+public final class SleepLog {
     var id: UUID
     /// Keyed by morning date.
     var morningDate: Date

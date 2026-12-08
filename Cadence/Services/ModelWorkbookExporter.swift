@@ -233,7 +233,7 @@ public enum ModelWorkbookExporter {
         // and the live values they currently produce.
         var modelRows: [[XlsxCell]] = [
             [.text("Model"), .text("Equation / rule"), .text("Live value")],
-            [.text("Short-term: form (TSB)"), .text("TSB = CTL − ATL; CTL τ=\(tuning.ctlTau)d, ATL τ=\(tuning.atlTau)d"), .text("Form floor \(Int(input.formFloor)) at push \(goals.pushLevel)")],
+            [.text("Short-term: form (TSB)"), .text("TSB = CTL − ATL; CTL τ=\(tuning.effectiveCtlTauDays)d, ATL τ=\(tuning.effectiveAtlTauDays)d"), .text("Form floor \(Int(input.formFloor)) at push \(goals.pushLevel)")],
             [.text("Short-term: ACWR"), .text("avg daily load 7d ÷ avg 28d; sweet spot 0.8–1.3"), .text(input.acwr.map { String(format: "%.2f", $0) } ?? "No data")],
             [.text("Short-term: readiness"), .text("Weighted mean of present factors; bands Prime ≥95 / High ≥75 / Moderate ≥50 / Low ≥25 / Poor"), .text(input.readiness.map { "\($0.band?.rawValue ?? "—") — \($0.score.map(String.init) ?? "—")" } ?? "No data")],
             [.text("Medium-term: weekly budget"), .text("max(160, hours × 55) × push multiplier"), .number(input.weeklyBudget)],

@@ -180,8 +180,8 @@ struct AthleteStrengthProgressView: View {
         // Session A (legs) is neither push nor pull; Session B is
         // upper + core. A finer split needs per-exercise push/pull
         // tags, which the exercise definitions own.
-        let bSessions = inputs.strengthSessions.filter { $0.sessionKind == .B_upperCore }.count
-        let aSessions = inputs.strengthSessions.filter { $0.sessionKind == .A_legs }.count
+        let bSessions = inputs.strengthSessions.filter { $0.sessionKind == .bUpperCore }.count
+        let aSessions = inputs.strengthSessions.filter { $0.sessionKind == .aLegs }.count
         return AthleteProgressCard(title: "Push / pull balance", headline: "\(bSessions)", unit: "upper sessions", take: "\(aSessions) leg sessions logged") {
             AthleteSparkline(points: [], color: .orange)
         } expanded: {
@@ -240,7 +240,7 @@ struct AthleteStrengthProgressView: View {
                         }
                         .pickerStyle(.menu)
                         let groups = Array(Set(selected.exercises.map(\.exerciseId))).sorted()
-                        FlowChips(labels: groups)
+                        AthleteFlowChips(labels: groups)
                         Text("Session-only: this map shows one session, never a cumulative map over time.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
@@ -259,11 +259,11 @@ private struct AthleteRPEPoint: Identifiable {
     let tonnage: Double
 }
 
-private struct FlowChips: View {
+private struct AthleteFlowChips: View {
     let labels: [String]
 
     var body: some View {
-        FlowLayout(spacing: 8) {
+        AthleteFlowLayout(spacing: 8) {
             ForEach(labels, id: \.self) { label in
                 Text(label)
                     .font(.caption)
@@ -276,7 +276,7 @@ private struct FlowChips: View {
 }
 
 /// Minimal flow layout (wrapping chips) without LazyVGrid column math.
-private struct FlowLayout: Layout {
+private struct AthleteFlowLayout: Layout {
     var spacing: CGFloat = 8
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {

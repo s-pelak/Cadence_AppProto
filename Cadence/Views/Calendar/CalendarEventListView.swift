@@ -88,10 +88,10 @@ private struct CalendarListRowView: View {
         case .event(let event):
             Button { onTapEvent(event) } label: {
                 rowShell(
-                    kind: event.priority == "A" ? .aRace : .bRace,
+                    kind: event.priority == .a ? .aRace : .bRace,
                     date: event.date,
                     title: event.name,
-                    detail: "\(event.type) · Priority \(event.priority)",
+                    detail: "\(event.type.rawValue) · Priority \(event.priority.rawValue)",
                     loadText: CalendarDateHelper.countdownText(to: event.date),
                     hollow: false
                 )

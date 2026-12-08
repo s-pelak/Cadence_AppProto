@@ -109,6 +109,9 @@ public final class SessionExercise {
     var exerciseDefinitionId: UUID?
     /// Denormalised name so history survives definition edits.
     var exerciseName: String
+    /// Stable lift identity for charts/grouping: the linked definition's
+    /// id, or the denormalised name for a one-off custom move.
+    var exerciseId: String { exerciseDefinitionId?.uuidString ?? exerciseName }
     var order: Int
     /// Target reps set by the coach for this exercise (actuals are per set).
     var targetReps: Int?

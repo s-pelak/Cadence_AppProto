@@ -39,9 +39,9 @@ struct CalendarEventEditorView: View {
             _draft = State(initialValue: CalendarEventDraft(
                 name: existingEvent.name,
                 date: existingEvent.date,
-                type: existingEvent.type,
+                type: existingEvent.type.rawValue,
                 distanceKm: existingEvent.distanceKm,
-                priority: existingEvent.priority,
+                priority: existingEvent.priority.rawValue,
                 isFunEvent: existingEvent.isFunEvent,
                 isStaged: false,
                 fuelingCarbsPerHour: existingEvent.fuelingCarbsPerHour,

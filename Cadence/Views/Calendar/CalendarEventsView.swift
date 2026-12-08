@@ -98,16 +98,16 @@ private struct CalendarEventRow: View {
 
     private var kind: CalendarKind {
         switch event.priority {
-        case "A": return .aRace
-        case "B": return .bRace
+        case .a: return .aRace
+        case .b: return .bRace
         default: return .planned
         }
     }
 
     private var priorityText: String {
         switch event.priority {
-        case "A": return "A race · Peak"
-        case "B": return "B race · Important"
+        case .a: return "A race · Peak"
+        case .b: return "B race · Important"
         default: return "C race · Fun / training"
         }
     }
@@ -120,7 +120,7 @@ private struct CalendarEventRow: View {
                     Text(event.name)
                         .font(.subheadline)
                         .fontWeight(.semibold)
-                    Text("\(CalendarDateHelper.shortDate(event.date)) · \(event.type)")
+                    Text("\(CalendarDateHelper.shortDate(event.date)) · \(event.type.rawValue)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

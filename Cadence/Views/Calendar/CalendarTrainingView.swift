@@ -59,7 +59,7 @@ struct CalendarTrainingView: View {
     private var phaseResolver: CalendarPhaseResolver {
         CalendarPhaseResolver(
             startDate: startDate,
-            aRaceDates: events.filter { $0.priority == "A" }.map(\.date)
+            aRaceDates: events.filter { $0.priority == .a }.map(\.date)
         )
     }
 

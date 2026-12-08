@@ -267,7 +267,7 @@ struct CyclingHistoryView: View {
                 if filteredRows.isEmpty {
                     TrainFuelEmptyState(
                         title: allRows.isEmpty ? "No workouts yet" : "No workouts match",
-                        body: allRows.isEmpty
+                        message: allRows.isEmpty
                             ? "Log a ride or upload a .fit file to start your history."
                             : "Try a different search or clear the filters.")
                 } else {

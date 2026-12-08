@@ -93,11 +93,11 @@ struct GlucoseWorkoutView: View {
                 if granularity != .fiveMinute {
                     TrainFuelEmptyState(
                         title: "5-minute readings make this analysis sharp",
-                        body: "Your glucose data is hourly, which is too coarse to time drops, lows, or fueling windows. Import 5-minute readings (Dexcom Share or Clarity CSV) to unlock exercise glucose trends. Hourly data is never presented here as 5-minute readings.")
+                        message: "Your glucose data is hourly, which is too coarse to time drops, lows, or fueling windows. Import 5-minute readings (Dexcom Share or Clarity CSV) to unlock exercise glucose trends. Hourly data is never presented here as 5-minute readings.")
                 } else if windows.isEmpty || windows.allSatisfy({ $0.readingCount == 0 }) {
                     TrainFuelEmptyState(
                         title: "No workout glucose yet",
-                        body: "Log a workout with CGM readings in the hour before, during, and hour after, and its window will appear here.")
+                        message: "Log a workout with CGM readings in the hour before, during, and hour after, and its window will appear here.")
                 } else {
                     // Summary read.
                     if let dropMinute = FuelWorkoutGlucose.typicalDropMinute(windows) {

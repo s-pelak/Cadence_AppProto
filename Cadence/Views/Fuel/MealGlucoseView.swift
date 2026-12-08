@@ -62,7 +62,7 @@ struct MealGlucoseView: View {
                     .padding(.horizontal)
 
                 if meals.isEmpty {
-                    TrainFuelEmptyState(title: "No meals logged yet", body: "Log a meal in Food and its glucose window will show up here.")
+                    TrainFuelEmptyState(title: "No meals logged yet", message: "Log a meal in Food and its glucose window will show up here.")
                 } else {
                     LazyVStack(spacing: 8) {
                         ForEach(meals.sorted { $0.timestamp > $1.timestamp }) { meal in
@@ -107,7 +107,7 @@ struct MealGlucoseView: View {
                 if basalEntries.isEmpty {
                     TrainFuelEmptyState(
                         title: "No basal entries yet",
-                        body: "Record your pump basal or MDI long-acting settings over time and the trend will show here — for you to decide from, not for the app to suggest a number.")
+                        message: "Record your pump basal or MDI long-acting settings over time and the trend will show here — for you to decide from, not for the app to suggest a number.")
                 } else {
                     Chart(basalEntries) { entry in
                         if let rate = entry.ratePerHour {

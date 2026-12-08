@@ -325,7 +325,7 @@ struct ZwoLibraryView: View {
     @State private var expandedId: UUID? = nil
     @State private var viewingFile: TrainZwoWorkout? = nil
 
-    private var ftp: Double? { profile.map { Double($0.ftpWatts) } }
+    private var ftp: Double? { profile?.ftpWatts.map(Double.init) }
 
     /// Builds a shareable file URL for a workout via ZwoGenerator, or nil
     /// when the file has not been generated yet.

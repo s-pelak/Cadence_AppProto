@@ -34,7 +34,7 @@ enum FuelGlucoseGranularity {
 /// A parsed import batch, pending until activated. Parsing is non-destructive
 /// and the batch stays invisible to charts and coach until activation.
 public struct FuelGlucosePendingBatch: Identifiable {
-    let id = UUID()
+    public let id = UUID()
     var fileName: String
     var sourceLabel: String // "Apple Health export" or "Dexcom Clarity CSV"
     var readingCount: Int
@@ -192,13 +192,13 @@ struct GlucoseView: View {
                 if !glucoseEnabled {
                     TrainFuelEmptyState(
                         title: "Glucose is opt-in",
-                        body: "Glucose tracking is observational only — trends, not treatment. It never changes training decisions and never suggests doses. Turn it on to see your CGM data here.",
+                        message: "Glucose tracking is observational only — trends, not treatment. It never changes training decisions and never suggests doses. Turn it on to see your CGM data here.",
                         actionLabel: "Turn on glucose tracking",
                         onAction: onEnableGlucose)
                 } else if readings.isEmpty {
                     TrainFuelEmptyState(
                         title: "No glucose readings yet",
-                        body: "Connect Dexcom Share or import an export below. An empty morning is normal — CGM reaches Apple Health with a delay, so early readings show as not yet flowing, not as an error.")
+                        message: "Connect Dexcom Share or import an export below. An empty morning is normal — CGM reaches Apple Health with a delay, so early readings show as not yet flowing, not as an error.")
                     importSection
                 } else {
                     // Top stats.
@@ -381,7 +381,7 @@ struct FuelAGPChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if bins.isEmpty {
-                TrainFuelEmptyState(title: "No readings in this period", body: "Readings will appear here once they flow in.")
+                TrainFuelEmptyState(title: "No readings in this period", message: "Readings will appear here once they flow in.")
             } else {
                 Chart {
                     ForEach(bins) { bin in

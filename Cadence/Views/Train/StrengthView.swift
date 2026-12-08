@@ -102,7 +102,7 @@ struct StrengthView: View {
                 if sessions.isEmpty && loggedDrafts.isEmpty {
                     TrainFuelEmptyState(
                         title: "No strength sessions yet",
-                        body: "Start Session A or B above — your sets, weights and RPE will land here.")
+                        message: "Start Session A or B above — your sets, weights and RPE will land here.")
                 } else {
                     LazyVStack(spacing: 8) {
                         ForEach(sessions.sorted { $0.date > $1.date }) { session in

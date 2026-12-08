@@ -159,7 +159,7 @@ struct FoodLogView: View {
                     if filteredRows.isEmpty {
                         TrainFuelEmptyState(
                             title: mealRows.isEmpty ? "No meals logged yet" : "No meals match",
-                            body: mealRows.isEmpty
+                            message: mealRows.isEmpty
                                 ? "Log your first meal above — by photo, by text, or both."
                                 : "Try a different search or meal type.")
                     } else {

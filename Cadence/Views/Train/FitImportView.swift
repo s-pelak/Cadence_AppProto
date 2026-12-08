@@ -107,13 +107,13 @@ struct FitImportView: View {
                 if let imported {
                     importPreview(imported)
                 } else if let parseError {
-                    TrainFuelEmptyState(title: "Could not read that file", body: parseError)
+                    TrainFuelEmptyState(title: "Could not read that file", message: parseError)
                     Button("Choose another file") { showingImporter = true }
                         .buttonStyle(.bordered)
                 } else {
                     TrainFuelEmptyState(
                         title: "Upload a .fit file",
-                        body: "The file is checked and fixed on import. Nothing is pushed anywhere — a manual push is a separate tap on the ride.",
+                        message: "The file is checked and fixed on import. Nothing is pushed anywhere — a manual push is a separate tap on the ride.",
                         actionLabel: "Choose .fit file",
                         onAction: { showingImporter = true })
                 }

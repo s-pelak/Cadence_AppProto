@@ -114,14 +114,14 @@ struct TrainFuelHeroValue: View {
 /// Never invents a value to fill the space.
 struct TrainFuelEmptyState: View {
     let title: String
-    let body: String
+    let message: String
     var actionLabel: String? = nil
     var onAction: (() -> Void)? = nil
 
     var body: some View {
         VStack(spacing: 8) {
             Text(title).font(.headline)
-            Text(body).font(.subheadline).foregroundStyle(.secondary)
+            Text(message).font(.subheadline).foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             if let actionLabel, let onAction {
                 Button(actionLabel, action: onAction)

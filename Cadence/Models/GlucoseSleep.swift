@@ -21,7 +21,7 @@ import SwiftData
 
 @Model
 public final class GlucoseReading {
-    var id: UUID
+    public var id: UUID
     var timestamp: Date
     /// mg/dL.
     var valueMgDl: Double
@@ -108,7 +108,7 @@ public enum GlucoseStats {
 
 @Model
 public final class SleepLog {
-    var id: UUID
+    public var id: UUID
     /// Keyed by morning date.
     var morningDate: Date
     var totalMinutes: Int

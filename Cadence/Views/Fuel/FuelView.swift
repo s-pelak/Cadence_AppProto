@@ -83,7 +83,7 @@ struct FuelMealRowData: Identifiable {
         self.id = meal.id
         self.meal = meal
         self.title = meal.title
-        self.mealType = FuelMealType(rawValue: meal.mealType)
+        self.mealType = FuelMealType(rawValue: meal.mealType.rawValue)
         self.timestamp = meal.timestamp
         self.proteinGrams = meal.proteinGrams
         self.fatGrams = meal.fatGrams

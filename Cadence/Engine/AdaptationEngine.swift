@@ -255,7 +255,7 @@ public enum AdaptationEngine {
         inputs: AdaptationInputs,
         aggressiveness: Int,
         isBeginner: Bool,
-        progressionSignals: ProgressionSignals? = nil
+        progressionSignals: RpeProgressionEngine.ProgressionSignals? = nil
     ) -> DailyDecision {
         let floor = formFloor(aggressiveness: aggressiveness)
 

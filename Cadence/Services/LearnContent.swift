@@ -520,7 +520,7 @@ public enum LearnContent {
                 "A harder variation you actually logged IS your demonstrated level — the plan remembers it, even if it never prescribed it.",
                 "Negative pull-ups, negative dips and Nordic curl eccentrics are capped at 2 sets of 3 until the strict version is owned — small doses, by design.",
             ],
-            group: "Strength & progression"
+            group: "Strength science"
         ),
         LearnArticle(
             id: "rpe-model",
@@ -533,7 +533,7 @@ public enum LearnContent {
                 "Two straight 8s mean the next quality session gets easier. Three straight 8s, or an 8 at the bottom of a ladder, mean a rest day is suggested.",
                 "Up-moves are always form-gated: form at or above the floor and ACWR at or below 1.3. Down-moves are never blocked.",
             ],
-            group: "Strength & progression"
+            group: "Strength science"
         ),
         LearnArticle(
             id: "chain-matching",
@@ -545,7 +545,7 @@ public enum LearnContent {
                 "A ride with no sustained blocks — a free ride, a mountain-bike ride, spiky power, lots of coasting — is unstructured: it counts for load and fatigue, never as a miss for a planned workout it replaced.",
                 "Missed quality work stays owed: the next quality ride adapts to cover it, in the same week's slot or by a slight extension if form and budget allow — never by stacking two hard days.",
             ],
-            group: "Strength & progression"
+            group: "Strength science"
         ),
         LearnArticle(
             id: "race-priority",

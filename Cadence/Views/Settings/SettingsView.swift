@@ -189,7 +189,7 @@ struct SettingsView: View {
     }
 
     private var notificationStatus: String {
-        switch store.settings.notificationFrequency {
+        switch store.settings.notificationFrequency ?? "off" {
         case "daily": return "Daily"
         case "chosen-days": return "Chosen days"
         case "weekly": return "Weekly"

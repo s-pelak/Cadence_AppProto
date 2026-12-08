@@ -94,7 +94,7 @@ struct CalendarEventDraft: Hashable {
     var pacingCapWatts: Int?
     var racePlanNotes: String = ""
 
-    static let eventTypes = ["gravel", "XC", "road", "MTB", "fat bike"]
+    static let eventTypes = ["gravel", "XC", "road", "MTB", "Fat bike"]
     static let priorities = ["A", "B", "C"]
 }
 

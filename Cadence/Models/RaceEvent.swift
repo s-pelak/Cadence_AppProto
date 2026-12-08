@@ -21,7 +21,7 @@ import SwiftData
 
 @Model
 public final class RaceEvent {
-    var id: UUID
+    public var id: UUID
     var name: String
     var date: Date
     var type: RaceType

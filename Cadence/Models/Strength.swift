@@ -16,7 +16,7 @@ import SwiftData
 
 @Model
 public final class StrengthSession {
-    var id: UUID
+    public var id: UUID
     var date: Date
     var title: String
     var sessionKind: StrengthSessionKind
@@ -104,7 +104,7 @@ public final class StrengthSession {
 
 @Model
 public final class SessionExercise {
-    var id: UUID
+    public var id: UUID
     /// Foreign key to ExerciseDefinition; nil for a one-off custom move.
     var exerciseDefinitionId: UUID?
     /// Denormalised name so history survives definition edits.
@@ -198,7 +198,7 @@ final class SetEntry {
 
 @Model
 public final class ExerciseDefinition {
-    var id: UUID
+    public var id: UUID
     var name: String
     var muscleGroup: MuscleGroup
     /// Secondary muscle groups this exercise taxes (the +1.5-per-set

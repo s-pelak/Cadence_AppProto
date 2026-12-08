@@ -172,10 +172,10 @@ func coachBuildWeekPanels(
             thisLines.append("Time available: \(Int(hours)) hours.")
         }
         if let cycling = plan.cyclingDecision {
-            thisLines.append("Cycling: \(cycling).")
+            thisLines.append("Cycling: \(cycling.rawValue).")
         }
         if let strength = plan.strengthDecision {
-            thisLines.append("Strength: \(strength).")
+            thisLines.append("Strength: \(strength.rawValue).")
         }
     } else {
         thisLines.append("Your first week builds from your start date.")

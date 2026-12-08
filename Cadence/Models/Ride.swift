@@ -16,7 +16,7 @@ import SwiftData
 
 @Model
 public final class Ride {
-    var id: UUID
+    public var id: UUID
     /// intervals.icu activity ID, when imported from there. Dedupe key.
     var externalActivityId: String?
     var startDate: Date

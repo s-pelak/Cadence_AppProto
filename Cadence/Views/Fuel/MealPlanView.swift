@@ -187,7 +187,8 @@ struct MealPlanView: View {
                     FuelIngredient(name: proteins[1], quantity: 2.5, unit: "lb"),
                     FuelIngredient(name: "Rice", quantity: 2, unit: "cups"),
                     FuelIngredient(name: "Mixed vegetables", quantity: 4, unit: "cups"),
-                ]))
+                ],
+                proteinGramsPerServing: nil, carbsGramsPerServing: nil))
         } else {
             list.append(FuelRecipe(
                 name: "\(theme2.rawValue) \(mainProtein) remix",
@@ -196,7 +197,8 @@ struct MealPlanView: View {
                     FuelIngredient(name: mainProtein, quantity: 1.5, unit: "lb"),
                     FuelIngredient(name: "Greens", quantity: 4, unit: "cups"),
                     FuelIngredient(name: "Flatbread or wraps", quantity: 4, unit: "pcs"),
-                ]))
+                ],
+                proteinGramsPerServing: nil, carbsGramsPerServing: nil))
         }
         return list
     }

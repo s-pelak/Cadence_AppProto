@@ -466,7 +466,7 @@ struct DebugView: View {
             if mapped.isEmpty {
                 emptyText("No rides mapped to a chain yet — chain matching reads the .fit power stream, never the title. The seed rung applies until a ride is mapped.")
             } else {
-                let states = cyclingChainState(rides: mapped, formOk: formOk, seeds: [:])
+                let states = RpeProgressionEngine.cyclingChainState(rides: mapped, formOk: formOk, seeds: [:])
                 ForEach(CyclingZone.allCases, id: \.self) { zone in
                     if let z = states[zone], z.demonstratedRung >= 0 {
                         VStack(alignment: .leading, spacing: 2) {

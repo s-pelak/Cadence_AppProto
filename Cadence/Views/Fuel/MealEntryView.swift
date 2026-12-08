@@ -17,7 +17,7 @@ import UIKit
 /// The estimate shows its confidence and its assumptions, and the user can
 /// correct it — the correction is stored as their own estimate, not as a
 /// silent overwrite.
-struct FuelPhotoEstimate {
+public struct FuelPhotoEstimate {
     var proteinGrams: Double?
     var carbsGrams: Double?
     var fatGrams: Double?

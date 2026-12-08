@@ -20,7 +20,7 @@ import SwiftData
 // - Charts break the line across gaps; never interpolate across months.
 
 @Model
-final class GlucoseReading {
+public final class GlucoseReading {
     var id: UUID
     var timestamp: Date
     /// mg/dL.

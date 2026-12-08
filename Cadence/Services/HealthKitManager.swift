@@ -48,7 +48,7 @@ public final class HealthKitManager: Sendable {
         if let rhr = HKObjectType.quantityType(forIdentifier: .restingHeartRate) { types.insert(rhr) }
         if let hrv = HKObjectType.quantityType(forIdentifier: .heartRateVariabilitySDNN) { types.insert(hrv) }
         if let hr = HKObjectType.quantityType(forIdentifier: .heartRate) { types.insert(hr) }
-        if let workouts = HKObjectType.workoutType() { types.insert(workouts) }
+        types.insert(HKObjectType.workoutType())
         if let mass = HKObjectType.quantityType(forIdentifier: .bodyMass) { types.insert(mass) }
         return types
     }

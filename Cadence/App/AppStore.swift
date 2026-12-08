@@ -135,10 +135,6 @@ final class AppStore: ObservableObject {
         self.onboardingCompleted = defaults.bool(forKey: Keys.onboardingCompleted)
         self.notificationDays = defaults.array(forKey: Keys.notificationDays) as? [Int] ?? []
         self.missedSessionKeys = Set(defaults.array(forKey: Keys.missedSessions) as? [String] ?? [])
-        let bridge = PhoneWatchBridge()
-        self.watchBridge = bridge
-        bridge.setLogReceiver = self
-        bridge.currentSnapshotProvider = { [weak self] in self?.currentSessionSnapshot() }
         // Weeks start on Monday.
         var calendar = Calendar.current
         calendar.firstWeekday = 2
@@ -149,6 +145,10 @@ final class AppStore: ObservableObject {
             byAdding: .day, value: -daysFromMonday,
             to: calendar.startOfDay(for: today)
         ) ?? calendar.startOfDay(for: today)
+        let bridge = PhoneWatchBridge()
+        self.watchBridge = bridge
+        bridge.setLogReceiver = self
+        bridge.currentSnapshotProvider = { [weak self] in self?.currentSessionSnapshot() }
     }
 
     // MARK: - Read-only conveniences (display only; edits go through

@@ -33,7 +33,7 @@ enum FuelGlucoseGranularity {
 
 /// A parsed import batch, pending until activated. Parsing is non-destructive
 /// and the batch stays invisible to charts and coach until activation.
-struct FuelGlucosePendingBatch: Identifiable {
+public struct FuelGlucosePendingBatch: Identifiable {
     let id = UUID()
     var fileName: String
     var sourceLabel: String // "Apple Health export" or "Dexcom Clarity CSV"

@@ -29,7 +29,7 @@ import SwiftData
 
 @Model
 public final class ExerciseProgression {
-    var id: UUID
+    public var id: UUID
     var exercise: String
     var lastSessionId: UUID?
     var lastDate: Date?
@@ -447,13 +447,15 @@ public enum ProgressionFromHistory {
                 if hist.prevToppedOwned == true {
                     out = ProgResult(
                         weightKg: nil, reps: nxtLib.reps, seconds: nxtLib.seconds, sets: nxtLib.sets, target: nxtLib.target,
-                        direction: "up", nextExercise: nxtName,
-                        note: "Graduated to \(nxtName): \(exercise.name) topped the range two sessions in a row — the next rung is a harder variation, not just more reps. Start it light, 2–3 reps in reserve.")
+                        direction: "up",
+                        note: "Graduated to \(nxtName): \(exercise.name) topped the range two sessions in a row — the next rung is a harder variation, not just more reps. Start it light, 2–3 reps in reserve.",
+                        nextExercise: nxtName)
                 } else {
                     out = ProgResult(
                         weightKg: out.weightKg, reps: out.reps, seconds: out.seconds, sets: out.sets, target: out.target,
-                        direction: out.direction, nextExercise: nil,
-                        note: "\(out.note)\(out.note.isEmpty ? "" : " ")One more topped session at RPE ≤ 7 in a row earns \(nxtName) — graduation takes two in a row, not one.")
+                        direction: out.direction,
+                        note: "\(out.note)\(out.note.isEmpty ? "" : " ")One more topped session at RPE ≤ 7 in a row earns \(nxtName) — graduation takes two in a row, not one.",
+                        nextExercise: nil)
                 }
             }
         }
@@ -463,8 +465,9 @@ public enum ProgressionFromHistory {
             out = ProgResult(
                 weightKg: out.weightKg, reps: reps, seconds: out.seconds, sets: sets,
                 target: reps != nil ? targetLabel(of: exercise, reps: reps, seconds: nil) : out.target,
-                direction: out.direction, nextExercise: out.nextExercise,
-                note: "\(out.note)\(out.note.isEmpty ? "" : " ")Small dose while this rung is being built — eccentrics stay capped at \(smallDoseMaxSets) × \(smallDoseMaxReps) until the strict version is owned.")
+                direction: out.direction,
+                note: "\(out.note)\(out.note.isEmpty ? "" : " ")Small dose while this rung is being built — eccentrics stay capped at \(smallDoseMaxSets) × \(smallDoseMaxReps) until the strict version is owned.",
+                nextExercise: out.nextExercise)
         }
         return out
     }

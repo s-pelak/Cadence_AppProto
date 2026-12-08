@@ -86,7 +86,7 @@ struct AthleteProgressView: View {
                     title: "HRV / resting HR",
                     headline: hrvAvg.map { String(format: "%.0f", $0) } ?? "—",
                     unit: "ms",
-                    take: rhrAvg.map { "Resting HR \($0, format: .number.precision(.fractionLength(0))) bpm · 7-day trend" }
+                    take: rhrAvg.map { "Resting HR \(String(format: "%.0f", $0)) bpm · 7-day trend" }
                 ) {
                     AthleteSparkline(points: hrvPoints, color: .green)
                 } expanded: {
@@ -94,7 +94,7 @@ struct AthleteProgressView: View {
                         AthleteRangePicker(range: $hrvRange)
                         AthleteLineChart(points: hrvPoints, yUnit: "ms", color: .green, range: $hrvRange)
                         if let rhrAvg {
-                            Text("Resting HR 7-day average: \(rhrAvg, format: .number.precision(.fractionLength(0))) bpm")
+                            Text("Resting HR 7-day average: \(String(format: "%.0f", rhrAvg)) bpm")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
@@ -147,7 +147,7 @@ struct AthleteProgressView: View {
                     AthleteSparkline(points: [], color: .green)
                 } expanded: {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Average glucose: \(inputs.glucoseReadings.map(\.valueMgDl).reduce(0, +) / Double(max(1, inputs.glucoseReadings.count)), format: .number.precision(.fractionLength(0))) mg/dL")
+                        Text("Average glucose: \(String(format: "%.0f", inputs.glucoseReadings.map(\.valueMgDl).reduce(0, +) / Double(max(1, inputs.glucoseReadings.count)))) mg/dL")
                             .font(.caption).foregroundStyle(.secondary)
                         Text("Time in range uses the 70–180 mg/dL band. Glucose is observational only — it never feeds readiness or any training decision.")
                             .font(.caption).foregroundStyle(.secondary)
@@ -178,10 +178,9 @@ struct AthleteProgressView: View {
     }
 
     private var testedFTPCard: some View {
-        guard let profile = inputs.profile, profile.ftpWatts > 0 else {
+        guard let profile = inputs.profile, let ftp = profile.ftpWatts, ftp > 0 else {
             return AnyView(AthleteGatedCard(title: "Tested FTP", gate: AthleteDataGate(requiredCount: 1, actualCount: 0, whatIsNeeded: "a logged FTP test")))
         }
-        let ftp = profile.ftpWatts
         let testDate = profile.ftpTestDate
         let isCurrent: Bool = {
             guard let testDate else { return false }
@@ -190,8 +189,8 @@ struct AthleteProgressView: View {
         let take: String = {
             if let testDate {
                 return isCurrent
-                    ? "Tested \(testDate, format: .dateTime.day().month().year())"
-                    : "Tested \(testDate, format: .dateTime.day().month().year()) · over 2 months old — retest"
+                    ? "Tested \(testDate.formatted(date: .abbreviated, time: .omitted))"
+                    : "Tested \(testDate.formatted(date: .abbreviated, time: .omitted)) · over 2 months old — retest"
             }
             return "No test date recorded"
         }()
@@ -202,8 +201,8 @@ struct AthleteProgressView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     AthleteRangePicker(range: $ftpRange)
                     AthleteLineChart(points: inputs.ftpTests.map { AthleteChartPoint(date: $0.date, value: Double($0.ftpWatts)) }, yUnit: "W", color: .blue, range: $ftpRange)
-                    if profile.bodyWeightKg > 0 {
-                        Text(String(format: "%.2f W/kg", Double(ftp) / profile.bodyWeightKg))
+                    if let weight = profile.bodyWeightKg, weight > 0 {
+                        Text(String(format: "%.2f W/kg", Double(ftp) / weight))
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     if !isCurrent {

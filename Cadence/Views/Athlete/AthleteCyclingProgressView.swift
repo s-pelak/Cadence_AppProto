@@ -183,7 +183,7 @@ struct AthleteCyclingProgressView: View {
     private var appleVO2MaxCard: some View {
         Group {
             if let value = inputs.appleVO2Max {
-                AthleteProgressCard(title: "Apple VO2max (Cardio Fitness)", headline: String(format: "%.0f", value), unit: "mL/kg/min", take: inputs.appleVO2MaxUpdated.map { "Last updated \($0, format: .dateTime.day().month().year())" }) {
+                AthleteProgressCard(title: "Apple VO2max (Cardio Fitness)", headline: String(format: "%.0f", value), unit: "mL/kg/min", take: inputs.appleVO2MaxUpdated.map { "Last updated \($0.formatted(date: .abbreviated, time: .omitted))" }) {
                     AthleteSparkline(points: [], color: .green)
                 } expanded: {
                     Text("From synced Apple Health records. Apple Watch estimates this from outdoor walk/run — it is not a cycling number.")

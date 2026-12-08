@@ -189,8 +189,8 @@ enum AthleteAwardEvaluation {
     /// Current value of each metric, computed from logged data only.
     static func metricValues(inputs: AthleteProgressInputs, events: [RaceEvent]) -> [AthleteAwardMetric: Double] {
         var values: [AthleteAwardMetric: Double] = [:]
-        values[.longestRideKm] = inputs.rides.map(\.distanceKm).max() ?? 0
-        values[.totalDistanceKm] = inputs.rides.map(\.distanceKm).reduce(0, +)
+        values[.longestRideKm] = inputs.rides.compactMap(\.distanceKm).max() ?? 0
+        values[.totalDistanceKm] = inputs.rides.compactMap(\.distanceKm).reduce(0, +)
         values[.rideCount] = Double(inputs.rides.count)
         values[.bestNormalizedPower] = Double(inputs.rides.compactMap(\.normalizedPowerW).max() ?? 0)
         values[.bestFiveMinutePower] = Double(bestPower(rides: inputs.rides, durationSec: 300) ?? 0)

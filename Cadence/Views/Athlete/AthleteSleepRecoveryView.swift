@@ -223,7 +223,7 @@ struct AthleteSleepRecoveryView: View {
             if let rpe = ride.rpe {
                 totals[day, default: 0] += Double(rpe) * (Double(ride.durationSec) / 60.0)
             } else {
-                totals[day, default: 0] += ride.loadTSS
+                totals[day, default: 0] += ride.loadTSS ?? 0
             }
         }
         for session in inputs.strengthSessions {

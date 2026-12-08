@@ -31,7 +31,7 @@ struct CoachReadinessBar: View {
                     }
                 }
                 .frame(height: 10)
-                .accessibilityLabel("Readiness \(score), \(band.label)")
+                .accessibilityLabel("Readiness \(score), \(band.rawValue)")
 
                 // Five equal fifths; each label centred under its own fifth.
                 HStack(spacing: 0) {

@@ -101,7 +101,7 @@ struct CalendarTrainingView: View {
             // Actual load once completed: ride load only. Strength load
             // comes from session RPE and is shown in the list row, not
             // as a day total here.
-            actualLoad: dayRides.isEmpty ? nil : dayRides.map(\.loadTSS).reduce(0, +)
+            actualLoad: dayRides.isEmpty ? nil : dayRides.compactMap(\.loadTSS).reduce(0, +)
         )
     }
 

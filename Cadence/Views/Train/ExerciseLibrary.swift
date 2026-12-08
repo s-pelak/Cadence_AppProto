@@ -15,7 +15,7 @@ import Foundation
 import SwiftData
 
 /// Muscle groups the coaching model budgets across all sports.
-enum TrainMuscleGroup: String, CaseIterable, Hashable, Codable {
+public enum TrainMuscleGroup: String, CaseIterable, Hashable, Codable {
     case legs
     case armsShoulders = "arms/shoulders"
     case backLats = "back/lats"

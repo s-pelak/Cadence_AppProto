@@ -300,7 +300,7 @@ struct AthleteProgressView: View {
         var totals: [Date: Double] = [:]
         for ride in inputs.rides {
             let day = Calendar.current.startOfDay(for: ride.startDate)
-            totals[day, default: 0] += ride.loadTSS
+            totals[day, default: 0] += ride.loadTSS ?? 0
         }
         // Strength load: session RPE × duration is not available here
         // without a stored duration, so strength contributes only when

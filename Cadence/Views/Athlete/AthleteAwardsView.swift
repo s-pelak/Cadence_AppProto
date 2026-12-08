@@ -228,7 +228,7 @@ enum AthleteAwardEvaluation {
         switch definition.id {
         case "Century weekend-platinum":
             // 160 km rides on two consecutive days.
-            let longDays = Set(inputs.rides.filter { $0.distanceKm >= 160 }.map {
+            let longDays = Set(inputs.rides.filter { ($0.distanceKm ?? 0) >= 160 }.map {
                 Calendar.current.startOfDay(for: $0.startDate)
             })
             return longDays.contains { day in
